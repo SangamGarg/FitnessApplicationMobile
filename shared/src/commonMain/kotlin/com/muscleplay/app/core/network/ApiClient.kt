@@ -2,13 +2,17 @@ package com.muscleplay.app.core.network
 
 import com.muscleplay.app.core.network.api.AnalyticsApiService
 import com.muscleplay.app.core.network.api.AuthApiService
+import com.muscleplay.app.core.network.api.ChatApiService
 import com.muscleplay.app.core.network.api.DashboardApiService
 import com.muscleplay.app.core.network.api.EmailSupportApiService
+import com.muscleplay.app.core.network.api.ExerciseApiService
 import com.muscleplay.app.core.network.api.GamesApiService
 import com.muscleplay.app.core.network.api.NotificationApiService
+import com.muscleplay.app.core.network.api.NutritionApiService
 import com.muscleplay.app.core.network.api.ProfileApiService
 import com.muscleplay.app.core.network.api.SupportApiService
 import com.muscleplay.app.core.network.api.TicketApiService
+import com.muscleplay.app.core.network.api.WalletApiService
 import com.muscleplay.app.core.network.api.WorkoutApiService
 import com.muscleplay.app.core.network.auth.TokenStorageManager
 import com.muscleplay.app.core.network.client.HttpClientFactory
@@ -16,11 +20,19 @@ import com.muscleplay.app.core.network.dto.AnalyticsHomeResponseDto
 import com.muscleplay.app.core.network.dto.AppInfoContentResponseDto
 import com.muscleplay.app.core.network.dto.AuthResponseDto
 import com.muscleplay.app.core.network.dto.CalculatorHomeResponseDto
+import com.muscleplay.app.core.network.dto.ChatConversationPageResponse
+import com.muscleplay.app.core.network.dto.ChatConversationResponse
+import com.muscleplay.app.core.network.dto.ChatMessagePageResponse
+import com.muscleplay.app.core.network.dto.ChatMessageResponse
+import com.muscleplay.app.core.network.dto.ChatTicketResponse
+import com.muscleplay.app.core.network.dto.ChatbotHomeResponse
+import com.muscleplay.app.core.network.dto.CreateChatConversationRequest
 import com.muscleplay.app.core.network.dto.CreateSupportTicketRequestDTO
 import com.muscleplay.app.core.network.dto.DashboardResponseDto
 import com.muscleplay.app.core.network.dto.DeviceRegisterRequestDto
 import com.muscleplay.app.core.network.dto.EmailFromUserRequestDto
 import com.muscleplay.app.core.network.dto.EmailFromUserResponseDto
+import com.muscleplay.app.core.network.dto.EscalateChatRequest
 import com.muscleplay.app.core.network.dto.FeedbackRequestDto
 import com.muscleplay.app.core.network.dto.FeedbackResponseDto
 import com.muscleplay.app.core.network.dto.FollowUsLinkDto
@@ -31,6 +43,45 @@ import com.muscleplay.app.core.network.dto.GameSessionResponseDto
 import com.muscleplay.app.core.network.dto.GameStartRequestDto
 import com.muscleplay.app.core.network.dto.GamificationHomeSummaryResponseDto
 import com.muscleplay.app.core.network.dto.RewardHistoryPageResponse
+import com.muscleplay.app.core.network.dto.AiRecipeRequest
+import com.muscleplay.app.core.network.dto.DailyNutritionHomeSummaryResponse
+import com.muscleplay.app.core.network.dto.DietPreferencesResponse
+import com.muscleplay.app.core.network.dto.ExerciseCatalogPageResponse
+import com.muscleplay.app.core.network.dto.ExerciseHomeResponseDto
+import com.muscleplay.app.core.network.dto.ExercisePerformanceHistoryResponse
+import com.muscleplay.app.core.network.dto.ExerciseResponseDto
+import com.muscleplay.app.core.network.dto.FoodItemPageResponse
+import com.muscleplay.app.core.network.dto.MuscleGroupVolumeResponse
+import com.muscleplay.app.core.network.dto.PersonalRecordResponse
+import com.muscleplay.app.core.network.dto.UpdateConversationStatusRequestDTO
+import com.muscleplay.app.core.network.dto.WorkoutAnalyticsOverviewResponse
+import com.muscleplay.app.core.network.dto.WorkoutExerciseAddRequest
+import com.muscleplay.app.core.network.dto.WorkoutPlanPageResponse
+import com.muscleplay.app.core.network.dto.WorkoutPlanResponseDto
+import com.muscleplay.app.core.network.dto.WorkoutSessionPageResponse
+import com.muscleplay.app.core.network.dto.WorkoutSessionResponse
+import com.muscleplay.app.core.network.dto.WorkoutSetLogRequest
+import com.muscleplay.app.core.network.dto.WorkoutStartRequest
+import com.muscleplay.app.core.network.dto.WorkoutTrendsResponse
+import com.muscleplay.app.core.network.dto.LogMealRequest
+import com.muscleplay.app.core.network.dto.MealEntryResponse
+import com.muscleplay.app.core.network.dto.MealHistoryPageResponse
+import com.muscleplay.app.core.network.dto.NutritionGoalResponse
+import com.muscleplay.app.core.network.dto.RecipePageResponse
+import com.muscleplay.app.core.network.dto.RecipeResponse
+import com.muscleplay.app.core.network.dto.SendChatMessageRequest
+import com.muscleplay.app.core.network.dto.SendChatMessageResponse
+import com.muscleplay.app.core.network.dto.SubmitChatFeedbackRequest
+import com.muscleplay.app.core.network.dto.UpdateDietPreferencesRequest
+import com.muscleplay.app.core.network.dto.UpdateMealRequest
+import com.muscleplay.app.core.network.dto.UpdateNutritionGoalRequest
+import com.muscleplay.app.core.network.dto.WalletBuyResponseDto
+import com.muscleplay.app.core.network.dto.WalletCashoutRequestDto
+import com.muscleplay.app.core.network.dto.WalletCashoutResponseDto
+import com.muscleplay.app.core.network.dto.WalletEarnResponseDto
+import com.muscleplay.app.core.network.dto.WalletHomeResponseDto
+import com.muscleplay.app.core.network.dto.WalletRulesResponseDto
+import com.muscleplay.app.core.network.dto.WalletTransactionPageResponse
 import com.muscleplay.app.core.network.dto.NotificationHistoryResponseDto
 import com.muscleplay.app.core.network.dto.NotificationPreferenceRequestDto
 import com.muscleplay.app.core.network.dto.OtpActionResponseDto
@@ -93,7 +144,7 @@ class ApiClient(
     val baseUrl: String = getPlatformBaseUrl(),
     private val ktorClient: HttpClient = HttpClientFactory.create(),
     var tokenStorageManager: TokenStorageManager? = null,
-) : AuthApiService, WorkoutApiService, NotificationApiService, DashboardApiService, ProfileApiService, SupportApiService, EmailSupportApiService, TicketApiService, AnalyticsApiService, GamesApiService {
+) : AuthApiService, WorkoutApiService, NotificationApiService, DashboardApiService, ProfileApiService, SupportApiService, EmailSupportApiService, TicketApiService, AnalyticsApiService, GamesApiService, ChatApiService, WalletApiService, NutritionApiService, ExerciseApiService {
 
     override suspend fun sendSignupOtp(email: String): NetworkResult<OtpActionResponseDto> {
         return executeKtorRequest(
@@ -804,6 +855,757 @@ class ApiClient(
             if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
         return executeKtorRequest(
             url = "$baseUrl/gamification/history?page=$page&size=$size",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchChatbotHome(accessToken: String): NetworkResult<ChatbotHomeResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/support/chat/home",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun createConversation(
+        accessToken: String,
+        request: CreateChatConversationRequest,
+    ): NetworkResult<ChatConversationResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/support/chat/conversations",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader,
+            bodyObj = request
+        )
+    }
+
+    override suspend fun updateConversationStatus(
+        accessToken: String,
+        conversationId: String,
+        request: UpdateConversationStatusRequestDTO,
+    ): NetworkResult<ChatConversationResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/support/chat/conversations/$conversationId",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader,
+            bodyObj = request
+        )
+    }
+
+    override suspend fun fetchConversations(
+        accessToken: String,
+        page: Int,
+        size: Int,
+    ): NetworkResult<ChatConversationPageResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/support/chat/conversations?page=$page&size=$size",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchConversationDetails(
+        accessToken: String,
+        conversationId: String,
+    ): NetworkResult<ChatConversationResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/support/chat/conversations/$conversationId",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchConversationMessages(
+        accessToken: String,
+        conversationId: String,
+        page: Int,
+        size: Int,
+    ): NetworkResult<ChatMessagePageResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/support/chat/conversations/$conversationId/messages?page=$page&size=$size",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun sendMessage(
+        accessToken: String,
+        conversationId: String,
+        request: SendChatMessageRequest,
+    ): NetworkResult<SendChatMessageResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/support/chat/conversations/$conversationId/messages",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader,
+            bodyObj = request
+        )
+    }
+
+    override suspend fun submitMessageFeedback(
+        accessToken: String,
+        messageId: String,
+        request: SubmitChatFeedbackRequest,
+    ): NetworkResult<Boolean> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/support/chat/messages/$messageId/feedback",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader,
+            bodyObj = request
+        )
+    }
+
+    override suspend fun escalateConversation(
+        accessToken: String,
+        conversationId: String,
+        request: EscalateChatRequest,
+    ): NetworkResult<ChatTicketResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/support/chat/conversations/$conversationId/escalate",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader,
+            bodyObj = request
+        )
+    }
+
+    override suspend fun fetchLinkedTicket(
+        accessToken: String,
+        conversationId: String,
+    ): NetworkResult<ChatTicketResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/support/chat/conversations/$conversationId/ticket",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchWalletHome(accessToken: String): NetworkResult<WalletHomeResponseDto> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/wallet/home",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchWalletRules(accessToken: String): NetworkResult<WalletRulesResponseDto> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/wallet/rules",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchWalletBuy(accessToken: String): NetworkResult<WalletBuyResponseDto> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/wallet/buy",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun initiatePurchase(
+        accessToken: String,
+        packageId: Long,
+        transactionId: String,
+    ): NetworkResult<Boolean> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/wallet/buy/initiate?packageId=$packageId&transactionId=$transactionId",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun completePurchase(
+        accessToken: String,
+        transactionId: String,
+        success: Boolean,
+    ): NetworkResult<Boolean> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/wallet/buy/complete/$transactionId?success=$success",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchWalletEarn(accessToken: String): NetworkResult<WalletEarnResponseDto> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/wallet/earn",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchWalletCashout(accessToken: String): NetworkResult<WalletCashoutResponseDto> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/wallet/cashout",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun requestCashout(
+        accessToken: String,
+        request: WalletCashoutRequestDto,
+    ): NetworkResult<Boolean> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/wallet/cashout/request",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader,
+            bodyObj = request
+        )
+    }
+
+    override suspend fun fetchWalletTransactions(
+        accessToken: String,
+        page: Int,
+        size: Int,
+    ): NetworkResult<WalletTransactionPageResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/wallet/transactions?page=$page&size=$size",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchHomeSummary(
+        accessToken: String,
+        date: String?,
+    ): NetworkResult<DailyNutritionHomeSummaryResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        val url = if (!date.isNullOrBlank()) "$baseUrl/nutrition/home/summary?date=$date" else "$baseUrl/nutrition/home/summary"
+        return executeKtorRequest(
+            url = url,
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun searchFoods(
+        accessToken: String,
+        query: String?,
+        page: Int,
+        size: Int,
+    ): NetworkResult<FoodItemPageResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        val url = if (!query.isNullOrBlank()) "$baseUrl/nutrition/foods?query=$query&page=$page&size=$size" else "$baseUrl/nutrition/foods?page=$page&size=$size"
+        return executeKtorRequest(
+            url = url,
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun logMeal(
+        accessToken: String,
+        request: LogMealRequest,
+    ): NetworkResult<MealEntryResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/nutrition/meals",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader,
+            bodyObj = request
+        )
+    }
+
+    override suspend fun updateMeal(
+        accessToken: String,
+        mealId: String,
+        request: UpdateMealRequest,
+    ): NetworkResult<MealEntryResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/nutrition/meals/$mealId",
+            httpMethod = HttpMethod.Put,
+            headers = authHeader,
+            bodyObj = request
+        )
+    }
+
+    override suspend fun deleteMeal(accessToken: String, mealId: String): NetworkResult<Boolean> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/nutrition/meals/$mealId",
+            httpMethod = HttpMethod.Delete,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchMealHistory(
+        accessToken: String,
+        page: Int,
+        size: Int,
+    ): NetworkResult<MealHistoryPageResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/nutrition/meals/history?page=$page&size=$size",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchRecipes(
+        accessToken: String,
+        query: String?,
+        dietaryPreference: String?,
+        page: Int,
+        size: Int,
+    ): NetworkResult<RecipePageResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        val queryPart = if (!query.isNullOrBlank()) "&query=$query" else ""
+        val prefPart = if (!dietaryPreference.isNullOrBlank()) "&dietaryPreference=$dietaryPreference" else ""
+        val url = "$baseUrl/nutrition/recipes?page=$page&size=$size$queryPart$prefPart"
+        return executeKtorRequest(
+            url = url,
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchRecipeDetails(
+        accessToken: String,
+        recipeId: String,
+    ): NetworkResult<RecipeResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/nutrition/recipes/$recipeId",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun generateAiRecipes(
+        accessToken: String,
+        request: AiRecipeRequest,
+    ): NetworkResult<List<RecipeResponse>> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/nutrition/recipes/generate",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader,
+            bodyObj = request
+        )
+    }
+
+    override suspend fun logRecipeAsMeal(
+        accessToken: String,
+        recipeId: String,
+        mealType: String,
+        date: String?,
+    ): NetworkResult<Boolean> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        val datePart = if (!date.isNullOrBlank()) "&date=$date" else ""
+        return executeKtorRequest(
+            url = "$baseUrl/nutrition/recipes/$recipeId/log?mealType=$mealType$datePart",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchDietPreferences(accessToken: String): NetworkResult<DietPreferencesResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/nutrition/preferences",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun updateDietPreferences(
+        accessToken: String,
+        request: UpdateDietPreferencesRequest,
+    ): NetworkResult<DietPreferencesResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/nutrition/preferences",
+            httpMethod = HttpMethod.Put,
+            headers = authHeader,
+            bodyObj = request
+        )
+    }
+
+    override suspend fun fetchNutritionGoals(accessToken: String): NetworkResult<NutritionGoalResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/nutrition/goals",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun updateNutritionGoals(
+        accessToken: String,
+        request: UpdateNutritionGoalRequest,
+    ): NetworkResult<NutritionGoalResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/nutrition/goals",
+            httpMethod = HttpMethod.Put,
+            headers = authHeader,
+            bodyObj = request
+        )
+    }
+
+    override suspend fun fetchExerciseHome(accessToken: String): NetworkResult<ExerciseHomeResponseDto> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/exercise/home",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchExerciseCatalog(
+        accessToken: String,
+        query: String?,
+        difficulty: String?,
+        type: String?,
+        muscle: String?,
+        role: String?,
+        page: Int,
+        size: Int,
+    ): NetworkResult<ExerciseCatalogPageResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        val queryPart = if (!query.isNullOrBlank()) "&query=$query" else ""
+        val diffPart = if (!difficulty.isNullOrBlank()) "&difficulty=$difficulty" else ""
+        val typePart = if (!type.isNullOrBlank()) "&type=$type" else ""
+        val musclePart = if (!muscle.isNullOrBlank()) "&muscle=$muscle" else ""
+        val rolePart = if (!role.isNullOrBlank()) "&role=$role" else ""
+        val url = "$baseUrl/exercise/catalog?page=$page&size=$size$queryPart$diffPart$typePart$musclePart$rolePart"
+        return executeKtorRequest(
+            url = url,
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchExercisesByMuscle(
+        accessToken: String,
+        muscle: String,
+        role: String?,
+        page: Int,
+        size: Int,
+    ): NetworkResult<ExerciseCatalogPageResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        val rolePart = if (!role.isNullOrBlank()) "&role=$role" else ""
+        val url = "$baseUrl/exercise/catalog/by-muscle?muscle=$muscle&page=$page&size=$size$rolePart"
+        return executeKtorRequest(
+            url = url,
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchExerciseDetails(
+        accessToken: String,
+        id: Long,
+    ): NetworkResult<ExerciseResponseDto> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/exercise/catalog/$id",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchWorkoutPlans(
+        accessToken: String,
+        query: String?,
+        goal: String?,
+        difficulty: String?,
+        page: Int,
+        size: Int,
+    ): NetworkResult<WorkoutPlanPageResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        val queryPart = if (!query.isNullOrBlank()) "&query=$query" else ""
+        val goalPart = if (!goal.isNullOrBlank()) "&goal=$goal" else ""
+        val diffPart = if (!difficulty.isNullOrBlank()) "&difficulty=$difficulty" else ""
+        val url = "$baseUrl/exercise/workout-plans?page=$page&size=$size$queryPart$goalPart$diffPart"
+        return executeKtorRequest(
+            url = url,
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchWorkoutPlanDetails(
+        accessToken: String,
+        id: Long,
+    ): NetworkResult<WorkoutPlanResponseDto> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/exercise/workout-plans/$id",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun startWorkoutSession(
+        accessToken: String,
+        request: WorkoutStartRequest,
+    ): NetworkResult<WorkoutSessionResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/exercise/workouts/sessions",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader,
+            bodyObj = request
+        )
+    }
+
+    override suspend fun fetchWorkoutSession(
+        accessToken: String,
+        workoutId: Long,
+    ): NetworkResult<WorkoutSessionResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/exercise/workouts/sessions/$workoutId",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun pauseWorkoutSession(
+        accessToken: String,
+        workoutId: Long,
+    ): NetworkResult<WorkoutSessionResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/exercise/workouts/sessions/$workoutId/pause",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun resumeWorkoutSession(
+        accessToken: String,
+        workoutId: Long,
+    ): NetworkResult<WorkoutSessionResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/exercise/workouts/sessions/$workoutId/resume",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun addExerciseToWorkout(
+        accessToken: String,
+        workoutId: Long,
+        request: WorkoutExerciseAddRequest,
+    ): NetworkResult<WorkoutSessionResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/exercise/workouts/sessions/$workoutId/exercises",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader,
+            bodyObj = request
+        )
+    }
+
+    override suspend fun logSet(
+        accessToken: String,
+        workoutId: Long,
+        exerciseLogId: Long,
+        request: WorkoutSetLogRequest,
+    ): NetworkResult<WorkoutSessionResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/exercise/workouts/sessions/$workoutId/exercises/$exerciseLogId/sets",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader,
+            bodyObj = request
+        )
+    }
+
+    override suspend fun completeWorkoutSession(
+        accessToken: String,
+        workoutId: Long,
+    ): NetworkResult<WorkoutSessionResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/exercise/workouts/sessions/$workoutId/complete",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun cancelWorkoutSession(
+        accessToken: String,
+        workoutId: Long,
+    ): NetworkResult<WorkoutSessionResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/exercise/workouts/sessions/$workoutId/cancel",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchWorkoutHistory(
+        accessToken: String,
+        page: Int,
+        size: Int,
+    ): NetworkResult<WorkoutSessionPageResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/exercise/workouts/sessions?page=$page&size=$size",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchAnalyticsOverview(
+        accessToken: String,
+        from: String?,
+        to: String?,
+        timeZone: String,
+    ): NetworkResult<WorkoutAnalyticsOverviewResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        val fromPart = if (!from.isNullOrBlank()) "&from=$from" else ""
+        val toPart = if (!to.isNullOrBlank()) "&to=$to" else ""
+        val url = "$baseUrl/exercise/workouts/analytics/overview?timeZone=$timeZone$fromPart$toPart"
+        return executeKtorRequest(
+            url = url,
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchPersonalRecords(
+        accessToken: String,
+        timeZone: String,
+    ): NetworkResult<List<PersonalRecordResponse>> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/exercise/workouts/analytics/records?timeZone=$timeZone",
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchExercisePerformanceHistory(
+        accessToken: String,
+        exerciseId: Long,
+        from: String?,
+        to: String?,
+        timeZone: String,
+        page: Int,
+        size: Int,
+    ): NetworkResult<ExercisePerformanceHistoryResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        val fromPart = if (!from.isNullOrBlank()) "&from=$from" else ""
+        val toPart = if (!to.isNullOrBlank()) "&to=$to" else ""
+        val url = "$baseUrl/exercise/workouts/analytics/exercises/$exerciseId/history?page=$page&size=$size&timeZone=$timeZone$fromPart$toPart"
+        return executeKtorRequest(
+            url = url,
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchMuscleGroupVolume(
+        accessToken: String,
+        from: String?,
+        to: String?,
+        timeZone: String,
+    ): NetworkResult<MuscleGroupVolumeResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        val fromPart = if (!from.isNullOrBlank()) "&from=$from" else ""
+        val toPart = if (!to.isNullOrBlank()) "&to=$to" else ""
+        val url = "$baseUrl/exercise/workouts/analytics/muscle-groups/volume?timeZone=$timeZone$fromPart$toPart"
+        return executeKtorRequest(
+            url = url,
+            httpMethod = HttpMethod.Get,
+            headers = authHeader
+        )
+    }
+
+    override suspend fun fetchWorkoutTrends(
+        accessToken: String,
+        from: String?,
+        to: String?,
+        period: String,
+        timeZone: String,
+    ): NetworkResult<WorkoutTrendsResponse> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        val fromPart = if (!from.isNullOrBlank()) "&from=$from" else ""
+        val toPart = if (!to.isNullOrBlank()) "&to=$to" else ""
+        val url = "$baseUrl/exercise/workouts/analytics/trends?period=$period&timeZone=$timeZone$fromPart$toPart"
+        return executeKtorRequest(
+            url = url,
             httpMethod = HttpMethod.Get,
             headers = authHeader
         )

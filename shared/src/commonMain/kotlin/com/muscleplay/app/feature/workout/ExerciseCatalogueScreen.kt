@@ -1,6 +1,11 @@
 package com.muscleplay.app.feature.workout
 
-import androidx.compose.animation.*
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,7 +26,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.muscleplay.app.core.network.dto.ExerciseResponseDto
 import com.muscleplay.app.feature.workout.components.MuscleHeatmapVisualizer
+import com.muscleplay.app.feature.workout.data.ExerciseRepository
 import com.muscleplay.app.feature.workout.model.*
 
 private val OrangePrimary = Color(0xFFFF5722)
@@ -31,9 +39,13 @@ private val DarkBackground = Color(0xFF0F0F17)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExerciseCatalogueScreen(
+    exerciseRepository: ExerciseRepository? = null,
     onSelectExercise: (Exercise) -> Unit,
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
 ) {
+    val viewModel = remember(exerciseRepository) { ExerciseViewModel(exerciseRepository) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
     var searchQuery by remember { mutableStateOf("") }
     var selectedDifficulty by remember { mutableStateOf(ExerciseDifficulty.ALL) }
     var selectedEquipment by remember { mutableStateOf(ExerciseEquipment.ALL) }
@@ -41,28 +53,86 @@ fun ExerciseCatalogueScreen(
     var showAiOnly by remember { mutableStateOf(false) }
     var isHeatmapExpanded by remember { mutableStateOf(false) }
 
-    val isAnyFilterActive = remember(searchQuery, selectedDifficulty, selectedEquipment, selectedMuscleFilter, showAiOnly) {
-        searchQuery.isNotEmpty() ||
-            selectedDifficulty != ExerciseDifficulty.ALL ||
-            selectedEquipment != ExerciseEquipment.ALL ||
-            selectedMuscleFilter != null ||
-            showAiOnly
+    LaunchedEffect(searchQuery) {
+        if (searchQuery.isNotBlank()) {
+            viewModel.searchCatalog(query = searchQuery)
+        }
     }
 
-    val filteredExercises = remember(searchQuery, selectedDifficulty, selectedEquipment, selectedMuscleFilter, showAiOnly) {
-        mockExercisesList.filter { exercise ->
+    val liveExercises = remember(uiState.catalogState) {
+        val success = uiState.catalogState as? ExerciseCatalogUiState.Success
+        if (success != null && success.catalogPage.content.isNotEmpty()) {
+            success.catalogPage.content.map { dto ->
+                Exercise(
+                    id = dto.id.toString(),
+                    name = dto.name,
+                    description = dto.description
+                        ?: "Master correct movement form for optimal muscle growth.",
+                    primaryMuscleGroup = dto.exerciseMuscles.firstOrNull { it.role == "PRIMARY" }?.muscleGroup?.name
+                        ?: dto.category?.name ?: "Full Body",
+                    secondaryMuscleGroups = dto.exerciseMuscles.filter { it.role != "PRIMARY" }
+                        .map { it.muscleGroup.name },
+                    difficulty = when (dto.difficulty.uppercase().trim()) {
+                        "INTERMEDIATE" -> ExerciseDifficulty.INTERMEDIATE
+                        "ADVANCED" -> ExerciseDifficulty.ADVANCED
+                        else -> ExerciseDifficulty.BEGINNER
+                    },
+                    equipment = when (dto.equipment?.uppercase()?.trim()) {
+                        "BARBELL" -> ExerciseEquipment.BARBELL
+                        "DUMBBELL" -> ExerciseEquipment.DUMBBELL
+                        "MACHINE" -> ExerciseEquipment.MACHINE
+                        "CABLE" -> ExerciseEquipment.CABLE
+                        else -> ExerciseEquipment.BODYWEIGHT
+                    },
+                    movementPattern = dto.movementPattern ?: "Compound",
+                    supportsAiTracking = dto.supportsAiTracking,
+                    steps = dto.detail?.setup?.let { listOf(it) }
+                        ?: listOf("Position body correctly", "Perform movement under control")
+                )
+            }
+        } else {
+            emptyList()
+        }
+    }
+
+    val isAnyFilterActive = remember(
+        searchQuery,
+        selectedDifficulty,
+        selectedEquipment,
+        selectedMuscleFilter,
+        showAiOnly
+    ) {
+        searchQuery.isNotEmpty() ||
+                selectedDifficulty != ExerciseDifficulty.ALL ||
+                selectedEquipment != ExerciseEquipment.ALL ||
+                selectedMuscleFilter != null ||
+                showAiOnly
+    }
+
+    val filteredExercises = remember(
+        liveExercises,
+        searchQuery,
+        selectedDifficulty,
+        selectedEquipment,
+        selectedMuscleFilter,
+        showAiOnly
+    ) {
+        liveExercises.filter { exercise ->
             val matchesQuery = searchQuery.isBlank() ||
-                exercise.name.contains(searchQuery, ignoreCase = true) ||
-                exercise.primaryMuscleGroup.contains(searchQuery, ignoreCase = true)
+                    exercise.name.contains(searchQuery, ignoreCase = true) ||
+                    exercise.primaryMuscleGroup.contains(searchQuery, ignoreCase = true)
 
             val matchesDifficulty = selectedDifficulty == ExerciseDifficulty.ALL ||
-                exercise.difficulty == selectedDifficulty
+                    exercise.difficulty == selectedDifficulty
 
             val matchesEquipment = selectedEquipment == ExerciseEquipment.ALL ||
-                exercise.equipment == selectedEquipment
+                    exercise.equipment == selectedEquipment
 
             val matchesMuscle = selectedMuscleFilter == null ||
-                exercise.primaryMuscleGroup.contains(selectedMuscleFilter!!.displayName, ignoreCase = true)
+                    exercise.primaryMuscleGroup.contains(
+                        selectedMuscleFilter!!.displayName,
+                        ignoreCase = true
+                    )
 
             val matchesAi = !showAiOnly || exercise.supportsAiTracking
 
@@ -84,57 +154,127 @@ fun ExerciseCatalogueScreen(
         ) {
             // 1. Styled Header Section
             item {
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            color = OrangePrimary.copy(alpha = 0.2f),
-                            shape = RoundedCornerShape(20.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, OrangePrimary.copy(alpha = 0.5f))
-                        ) {
-                            Text(
-                                text = "AI WORKOUT CATALOG",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = OrangePrimary,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                letterSpacing = 1.sp
-                            )
-                        }
+                when (val homeState = uiState.homeState) {
+                    is ExerciseHomeUiState.Loading -> {
+                        ShimmerHeaderSection(
+                            isHeatmapExpanded = isHeatmapExpanded,
+                            onToggleHeatmap = { isHeatmapExpanded = !isHeatmapExpanded }
+                        )
+                    }
 
-                        // 3D Heatmap Visualizer Toggle Button
-                        Button(
-                            onClick = { isHeatmapExpanded = !isHeatmapExpanded },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isHeatmapExpanded) OrangeSecondary else OrangePrimary.copy(alpha = 0.25f)
-                            ),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Default.AccessibilityNew, contentDescription = "3D Heatmap", tint = Color.White, modifier = Modifier.size(16.dp))
-                                Text(if (isHeatmapExpanded) "Hide Heatmap" else "3D Heatmap", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
+                    is ExerciseHomeUiState.Success -> {
+                        val homeData = homeState.homeData
+                        val headerTag = homeData.title?.ifBlank { null } ?: "AI WORKOUT CATALOG"
+                        val headerTitle = homeData.subTitle?.ifBlank { null } ?: "Train & Elevate 🏋️‍♂️"
+                        val headerDesc = homeData.description?.ifBlank { null }
+                            ?: "Discover exercises, master form, and train with AI camera pose tracking."
+
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    color = OrangePrimary.copy(alpha = 0.2f),
+                                    shape = RoundedCornerShape(20.dp),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        OrangePrimary.copy(alpha = 0.5f)
+                                    )
+                                ) {
+                                    Text(
+                                        text = headerTag,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = OrangePrimary,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                        letterSpacing = 1.sp
+                                    )
+                                }
+
+                                // 3D Heatmap Visualizer Toggle Button
+                                Button(
+                                    onClick = { isHeatmapExpanded = !isHeatmapExpanded },
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (isHeatmapExpanded) OrangeSecondary else OrangePrimary.copy(
+                                            alpha = 0.25f
+                                        )
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.AccessibilityNew,
+                                            contentDescription = "3D Heatmap",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            if (isHeatmapExpanded) "Hide Heatmap" else "3D Heatmap",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
                             }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Text(
+                                text = headerTitle,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            Text(
+                                text = headerDesc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.7f),
+                                lineHeight = 16.sp
+                            )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Text(
-                        text = "Train & Elevate 🏋️‍♂️",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White
-                    )
-
-                    Text(
-                        text = "Discover exercises, master form, and train with AI camera pose tracking.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.7f)
-                    )
+                    is ExerciseHomeUiState.Error -> {
+                        Surface(
+                            color = OrangePrimary.copy(alpha = 0.15f),
+                            shape = RoundedCornerShape(16.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, OrangePrimary.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = homeState.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedButton(
+                                    onClick = { viewModel.loadHome(forceRefresh = true) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, OrangePrimary),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = OrangePrimary)
+                                ) {
+                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Retry", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -160,15 +300,29 @@ fun ExerciseCatalogueScreen(
                         .height(50.dp)
                         .clip(RoundedCornerShape(16.dp)),
                     placeholder = {
-                        Text("Search exercise or muscle group...", color = Color.White.copy(alpha = 0.4f), fontSize = 13.sp)
+                        Text(
+                            "Search exercise or muscle group...",
+                            color = Color.White.copy(alpha = 0.4f),
+                            fontSize = 13.sp
+                        )
                     },
                     leadingIcon = {
-                        Icon(Icons.Default.Search, contentDescription = "Search", tint = OrangeSecondary, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = OrangeSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
                     },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear", tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Clear",
+                                    tint = Color.White.copy(alpha = 0.6f),
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     },
@@ -204,10 +358,16 @@ fun ExerciseCatalogueScreen(
                                 },
                                 shape = RoundedCornerShape(12.dp),
                                 color = Color(0xFFFF5252).copy(alpha = 0.2f),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFF5252).copy(alpha = 0.5f))
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    Color(0xFFFF5252).copy(alpha = 0.5f)
+                                )
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(
+                                        horizontal = 10.dp,
+                                        vertical = 6.dp
+                                    ),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -234,7 +394,13 @@ fun ExerciseCatalogueScreen(
                             FilterChip(
                                 selected = true,
                                 onClick = { selectedMuscleFilter = null },
-                                label = { Text("Muscle: ${muscle.displayName} ✕", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) },
+                                label = {
+                                    Text(
+                                        "Muscle: ${muscle.displayName} ✕",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 12.sp
+                                    )
+                                },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = OrangeSecondary,
                                     selectedLabelColor = Color.White
@@ -248,7 +414,13 @@ fun ExerciseCatalogueScreen(
                         FilterChip(
                             selected = showAiOnly,
                             onClick = { showAiOnly = !showAiOnly },
-                            label = { Text("✨ AI Supported", fontWeight = FontWeight.Bold, fontSize = 12.sp) },
+                            label = {
+                                Text(
+                                    "✨ AI Supported",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                            },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = OrangePrimary,
                                 selectedLabelColor = Color.White,
@@ -263,7 +435,13 @@ fun ExerciseCatalogueScreen(
                         FilterChip(
                             selected = diff == selectedDifficulty,
                             onClick = { selectedDifficulty = diff },
-                            label = { Text("Level: ${diff.label}", fontWeight = FontWeight.Medium, fontSize = 12.sp) },
+                            label = {
+                                Text(
+                                    "Level: ${diff.label}",
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 12.sp
+                                )
+                            },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = OrangeSecondary,
                                 selectedLabelColor = Color.White,
@@ -278,7 +456,13 @@ fun ExerciseCatalogueScreen(
                         FilterChip(
                             selected = equip == selectedEquipment,
                             onClick = { selectedEquipment = equip },
-                            label = { Text("Eq: ${equip.label}", fontWeight = FontWeight.Medium, fontSize = 12.sp) },
+                            label = {
+                                Text(
+                                    "Eq: ${equip.label}",
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 12.sp
+                                )
+                            },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = OrangeSecondary.copy(alpha = 0.8f),
                                 selectedLabelColor = Color.White,
@@ -291,57 +475,116 @@ fun ExerciseCatalogueScreen(
             }
 
             // 5. Exercise Cards List Items
-            if (filteredExercises.isEmpty()) {
-                item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 40.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                imageVector = Icons.Default.FitnessCenter,
-                                contentDescription = null,
-                                tint = Color.White.copy(alpha = 0.3f),
-                                modifier = Modifier.size(56.dp)
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                text = "No exercises found",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White.copy(alpha = 0.7f)
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Try adjusting your search or clear all filters.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.5f)
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Button(
-                                onClick = {
-                                    searchQuery = ""
-                                    selectedDifficulty = ExerciseDifficulty.ALL
-                                    selectedEquipment = ExerciseEquipment.ALL
-                                    selectedMuscleFilter = null
-                                    showAiOnly = false
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary),
-                                shape = RoundedCornerShape(12.dp)
+            when (val state = uiState.catalogState) {
+                is ExerciseCatalogUiState.Loading -> {
+                    items(4) {
+                        ShimmerExerciseCard()
+                    }
+                }
+
+                is ExerciseCatalogUiState.Error -> {
+                    item {
+                        Surface(
+                            color = OrangePrimary.copy(alpha = 0.15f),
+                            shape = RoundedCornerShape(16.dp),
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                OrangePrimary.copy(alpha = 0.4f)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Reset All Filters", fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = state.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        viewModel.searchCatalog(
+                                            query = searchQuery,
+                                            forceRefresh = true
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        OrangePrimary
+                                    ),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = OrangePrimary)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Refresh,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Retry", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
                 }
-            } else {
-                items(filteredExercises, key = { it.id }) { exercise ->
-                    ExerciseCardItem(
-                        exercise = exercise,
-                        onClick = { onSelectExercise(exercise) }
-                    )
+
+                is ExerciseCatalogUiState.Success -> {
+                    if (filteredExercises.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 40.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        imageVector = Icons.Default.FitnessCenter,
+                                        contentDescription = null,
+                                        tint = Color.White.copy(alpha = 0.3f),
+                                        modifier = Modifier.size(56.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Text(
+                                        text = "No exercises found",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White.copy(alpha = 0.7f)
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Try adjusting your search or clear all filters.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White.copy(alpha = 0.5f)
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Button(
+                                        onClick = {
+                                            searchQuery = ""
+                                            selectedDifficulty = ExerciseDifficulty.ALL
+                                            selectedEquipment = ExerciseEquipment.ALL
+                                            selectedMuscleFilter = null
+                                            showAiOnly = false
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text("Reset All Filters", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        items(filteredExercises, key = { it.id }) { exercise ->
+                            ExerciseCardItem(
+                                exercise = exercise,
+                                onClick = { onSelectExercise(exercise) }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -351,7 +594,7 @@ fun ExerciseCatalogueScreen(
 @Composable
 private fun ExerciseCardItem(
     exercise: Exercise,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -465,7 +708,10 @@ private fun ExerciseCardItem(
                     Surface(
                         color = OrangePrimary.copy(alpha = 0.2f),
                         shape = RoundedCornerShape(10.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, OrangePrimary.copy(alpha = 0.5f))
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            OrangePrimary.copy(alpha = 0.5f)
+                        )
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -503,5 +749,111 @@ private fun ExerciseCardItem(
 //                }
 //            }
         }
+    }
+}
+
+@Composable
+private fun ShimmerHeaderSection(
+    isHeatmapExpanded: Boolean,
+    onToggleHeatmap: () -> Unit,
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "shimmer")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 0.2f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(800, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "alpha"
+    )
+
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(140.dp)
+                    .height(24.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color.White.copy(alpha = alpha))
+            )
+
+            Button(
+                onClick = onToggleHeatmap,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isHeatmapExpanded) OrangeSecondary else OrangePrimary.copy(alpha = 0.25f)
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Default.AccessibilityNew,
+                        contentDescription = "3D Heatmap",
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        if (isHeatmapExpanded) "Hide Heatmap" else "3D Heatmap",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = Color.White
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.6f)
+                .height(26.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color.White.copy(alpha = alpha))
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.9f)
+                .height(18.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color.White.copy(alpha = alpha))
+        )
+    }
+}
+
+@Composable
+private fun ShimmerExerciseCard() {
+    val infiniteTransition = rememberInfiniteTransition(label = "shimmer")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 0.2f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(800, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "alpha"
+    )
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White.copy(alpha = 0.05f),
+        modifier = Modifier.fillMaxWidth().height(100.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.White.copy(alpha = alpha))
+        )
     }
 }

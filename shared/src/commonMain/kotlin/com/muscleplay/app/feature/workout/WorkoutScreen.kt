@@ -12,6 +12,7 @@ enum class WorkoutScreenState {
 
 @Composable
 fun WorkoutScreen(
+    exerciseRepository: com.muscleplay.app.feature.workout.data.ExerciseRepository? = null,
     repository: WorkoutRepository? = null,
     onActiveSessionStateChange: (Boolean) -> Unit = {},
     onDone: () -> Unit = {}
@@ -52,6 +53,7 @@ fun WorkoutScreen(
     when (screenState) {
         WorkoutScreenState.CATALOGUE -> {
             ExerciseCatalogueScreen(
+                exerciseRepository = exerciseRepository,
                 onSelectExercise = { exercise ->
                     selectedDetailExercise = exercise
                 },
@@ -79,7 +81,7 @@ fun WorkoutScreen(
         }
 
         WorkoutScreenState.ACTIVE_PLAYER -> {
-            val session = activeSession ?: createDefaultSession(mockExercisesList.first())
+            val session = activeSession ?: createDefaultSession()
             WorkoutPlayerScreen(
                 session = session,
                 initialTrackingMode = initialMode,

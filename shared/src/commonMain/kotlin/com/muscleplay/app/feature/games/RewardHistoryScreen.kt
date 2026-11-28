@@ -43,7 +43,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muscleplay.app.core.network.dto.RewardHistoryItemDto
 import com.muscleplay.app.feature.games.data.GamesRepository
@@ -77,10 +76,20 @@ fun RewardHistoryScreen(
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
-                    title = { Text("Reward History 🎁", fontWeight = FontWeight.Bold, color = Color.White) },
+                    title = {
+                        Text(
+                            "Reward History",
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Color.White
+                            )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -136,10 +145,17 @@ fun RewardHistoryScreen(
                                 OutlinedButton(
                                     onClick = { viewModel.loadRewardHistory(forceRefresh = true) },
                                     shape = RoundedCornerShape(14.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, OrangePrimary),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        OrangePrimary
+                                    ),
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = OrangePrimary)
                                 ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(
+                                        Icons.Default.Refresh,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("Retry", fontWeight = FontWeight.Bold)
                                 }
@@ -177,7 +193,12 @@ private fun RewardHistoryCard(item: RewardHistoryItemDto) {
                         .background(OrangePrimary.copy(alpha = 0.2f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.CardGiftcard, contentDescription = null, tint = OrangeSecondary, modifier = Modifier.size(20.dp))
+                    Icon(
+                        Icons.Default.CardGiftcard,
+                        contentDescription = null,
+                        tint = OrangeSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -197,10 +218,20 @@ private fun RewardHistoryCard(item: RewardHistoryItemDto) {
 
             Column(horizontalAlignment = Alignment.End) {
                 if (item.xpAwarded > 0) {
-                    Text("+${item.xpAwarded} XP", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = OrangePrimary)
+                    Text(
+                        "+${item.xpAwarded} XP",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = OrangePrimary
+                    )
                 }
                 if (item.coinsAwarded > 0) {
-                    Text("+${item.coinsAwarded} MP", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = OrangeSecondary)
+                    Text(
+                        "+${item.coinsAwarded} MP",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = OrangeSecondary
+                    )
                 }
             }
         }

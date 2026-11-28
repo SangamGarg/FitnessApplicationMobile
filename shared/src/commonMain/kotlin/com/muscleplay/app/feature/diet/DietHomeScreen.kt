@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.muscleplay.app.core.network.dto.DailyNutritionHomeSummaryResponse
 import com.muscleplay.app.feature.diet.data.InMemoryMealDao
 import com.muscleplay.app.feature.diet.data.LoggedMealTotals
 import com.muscleplay.app.feature.diet.data.MealDao
@@ -98,10 +100,14 @@ val sampleRecipes = listOf(
 
 @Composable
 fun DietHomeScreen(
+    nutritionRepository: com.muscleplay.app.feature.diet.data.NutritionRepository? = null,
     mealDao: MealDao = remember { InMemoryMealDao() },
     onNavigateToScanner: () -> Unit = {},
     onBack: () -> Unit = {}
 ) {
+    val viewModel = remember(nutritionRepository) { NutritionViewModel(nutritionRepository) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
     var selectedDietaryPref by remember { mutableStateOf(DietaryPreference.ALL) }
     var selectedGoal by remember { mutableStateOf(FitnessGoal.MUSCLE_GAIN) }
     var selectedRecipeForDetail by remember { mutableStateOf<Recipe?>(null) }
@@ -110,12 +116,55 @@ fun DietHomeScreen(
     val loggedMeals by mealDao.getLoggedMealsFlow().collectAsState()
     val totals = remember(loggedMeals) { mealDao.getDailyTotals() }
 
-    val filteredRecipes = remember(selectedDietaryPref) {
-        if (selectedDietaryPref == DietaryPreference.ALL) sampleRecipes
-        else sampleRecipes.filter { it.dietType == selectedDietaryPref || it.dietType == DietaryPreference.ALL }
+    val filteredRecipes = remember(uiState.recipesState, selectedDietaryPref) {
+        val successState = uiState.recipesState as? RecipesUiState.Success
+        val list = if (successState != null && successState.recipePage.content.isNotEmpty()) {
+            successState.recipePage.content.map { dto ->
+                Recipe(
+                    id = dto.id,
+                    title = dto.title,
+                    prepTimeMinutes = dto.prepTimeMinutes ?: 15,
+                    difficulty = dto.difficulty,
+                    macros = MacroInfo(
+                        calories = dto.calories.toInt(),
+                        proteinGrams = dto.protein.toInt(),
+                        carbsGrams = dto.carbohydrates.toInt(),
+                        fatsGrams = dto.fat.toInt()
+                    ),
+                    dietType = when (dto.dietType.uppercase().trim()) {
+                        "VEG" -> DietaryPreference.VEG
+                        "NON_VEG" -> DietaryPreference.NON_VEG
+                        "VEGAN" -> DietaryPreference.VEGAN
+                        "EGGETARIAN" -> DietaryPreference.EGGETARIAN
+                        else -> DietaryPreference.ALL
+                    },
+                    ingredients = dto.ingredients.ifEmpty { listOf("Fresh Ingredients") },
+                    instructions = dto.instructions.ifEmpty { listOf("Follow steps to prepare.") }
+                )
+            }
+        } else {
+            emptyList()
+        }
+
+        if (selectedDietaryPref == DietaryPreference.ALL) list
+        else list.filter { it.dietType == selectedDietaryPref || it.dietType == DietaryPreference.ALL }
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.recipeLogState) {
+        when (val state = uiState.recipeLogState) {
+            is RecipeLogUiState.Success -> {
+                snackbarMessage = state.message
+                viewModel.resetRecipeLogState()
+            }
+            is RecipeLogUiState.Error -> {
+                snackbarMessage = state.message
+                viewModel.resetRecipeLogState()
+            }
+            else -> {}
+        }
+    }
 
     // Ambient Glowing Background Pulsing Animation
     val infiniteTransition = rememberInfiniteTransition(label = "dietPulse")
@@ -177,6 +226,47 @@ fun DietHomeScreen(
                         dismissActionContentColor = Color.White.copy(alpha = 0.7f)
                     )
                 }
+            },
+            topBar = {
+                val summary = (uiState.homeSummaryState as? NutritionHomeUiState.Success)?.summary
+                val appBarTitle = summary?.title?.ifBlank { null } ?: "Diet & AI Chef 🥗"
+                val appBarSubtitle = summary?.subTitle?.ifBlank { null } ?: "Smart macros, recipes & fridge scanner"
+
+                TopAppBar(
+                    title = {
+                        when (uiState.homeSummaryState) {
+                            is NutritionHomeUiState.Loading -> {
+                                ShimmerHeaderTitleSubtitle()
+                            }
+
+                            else -> {
+                                Column {
+                                    Text(
+                                        text = appBarTitle,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = appBarSubtitle,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White.copy(alpha = 0.7f)
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Color.White
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                )
             }
         ) { innerPadding ->
             LazyColumn(
@@ -185,55 +275,52 @@ fun DietHomeScreen(
                     .padding(innerPadding)
                     .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
-                contentPadding = PaddingValues(top = 16.dp, bottom = 90.dp)
+                contentPadding = PaddingValues(top = 8.dp, bottom = 90.dp)
             ) {
-                // Header with Back Button
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            onClick = onBack,
-                            modifier = Modifier.size(40.dp),
-                            shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.12f),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        Column {
-                            Text(
-                                text = "Diet & AI Chef 🥗",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
-                            )
-                            Text(
-                                text = "Smart macros, recipes & fridge scanner",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.7f)
-                            )
-                        }
-                    }
-                }
 
                 // Daily Macro Progress Tracker Card
                 item {
-                    GlassDailyMacroTrackerCard(totals = totals)
+                    when (val state = uiState.homeSummaryState) {
+                        is NutritionHomeUiState.Success -> {
+                            GlassDailyMacroTrackerCardFromApi(summary = state.summary)
+                        }
+
+                        is NutritionHomeUiState.Loading -> {
+                            ShimmerDailyMacroCard()
+                        }
+
+                        is NutritionHomeUiState.Error -> {
+                            Surface(
+                                color = OrangePrimary.copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(16.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, OrangePrimary.copy(alpha = 0.4f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = state.message,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    OutlinedButton(
+                                        onClick = { viewModel.loadHomeSummary(forceRefresh = true) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, OrangePrimary),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = OrangePrimary)
+                                    ) {
+                                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Retry", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 // AI Fridge Scanner Hero Card
@@ -255,7 +342,10 @@ fun DietHomeScreen(
                             items(DietaryPreference.entries) { pref ->
                                 FilterChip(
                                     selected = pref == selectedDietaryPref,
-                                    onClick = { selectedDietaryPref = pref },
+                                    onClick = {
+                                        selectedDietaryPref = pref
+                                        viewModel.updateDietaryPreference(pref.name)
+                                    },
                                     label = { Text(pref.label, fontWeight = FontWeight.Bold) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = OrangePrimary,
@@ -345,6 +435,7 @@ fun DietHomeScreen(
                     recipe = recipe,
                     onDismiss = { selectedRecipeForDetail = null },
                     onLogMeal = { loggedRecipe ->
+                        viewModel.logRecipeAsMeal(loggedRecipe.id)
                         val newMeal = LoggedMealEntity(
                             id = "meal_logged_${loggedMeals.size + 1}",
                             name = loggedRecipe.title,
@@ -356,7 +447,6 @@ fun DietHomeScreen(
                             syncStatus = SyncStatus.PENDING_UPLOAD
                         )
                         mealDao.insertMeal(newMeal)
-                        snackbarMessage = "Logged ${loggedRecipe.title} to Today's Meals!"
                     }
                 )
             }
@@ -436,6 +526,153 @@ private fun GlassDailyMacroTrackerCard(totals: LoggedMealTotals) {
 }
 
 @Composable
+private fun GlassDailyMacroTrackerCardFromApi(summary: DailyNutritionHomeSummaryResponse) {
+    val consumed = summary.consumed
+    val target = summary.target
+    val consumedCals = consumed.calories.toInt()
+    val targetCals = target.dailyCalories?.toInt() ?: 2500
+    val progressPct = summary.calorieProgressPercent.toInt()
+
+    GlassContainer(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "DAILY MACRO TARGETS",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = OrangePrimary,
+                        letterSpacing = 1.2.sp
+                    )
+                    Text(
+                        text = "$consumedCals / $targetCals kcal",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
+                    )
+                }
+
+                Surface(
+                    color = OrangePrimary.copy(alpha = 0.2f),
+                    shape = CircleShape
+                ) {
+                    Text(
+                        text = "$progressPct%",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = OrangeSecondary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            // Linear Macro Progress Bars
+            MacroProgressBar(
+                label = "Protein",
+                current = consumed.protein.toInt(),
+                target = target.dailyProtein?.toInt() ?: 160,
+                unit = "g",
+                color = OrangePrimary
+            )
+            MacroProgressBar(
+                label = "Carbs",
+                current = consumed.carbohydrates.toInt(),
+                target = target.dailyCarbohydrates?.toInt() ?: 300,
+                unit = "g",
+                color = OrangeSecondary
+            )
+            MacroProgressBar(
+                label = "Fats",
+                current = consumed.fat.toInt(),
+                target = target.dailyFat?.toInt() ?: 80,
+                unit = "g",
+                color = Color(0xFFFFB74D)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShimmerHeaderTitleSubtitle() {
+    val infiniteTransition = rememberInfiniteTransition(label = "shimmerHeader")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 0.2f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(800, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "alphaHeader"
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            modifier = Modifier
+                .width(180.dp)
+                .height(26.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.White.copy(alpha = alpha))
+        )
+        Box(
+            modifier = Modifier
+                .width(220.dp)
+                .height(16.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color.White.copy(alpha = alpha))
+        )
+    }
+}
+
+@Composable
+private fun ShimmerDailyMacroCard() {
+    val infiniteTransition = rememberInfiniteTransition(label = "shimmer")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 0.2f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(800, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "alpha"
+    )
+
+    GlassContainer(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.5f)
+                    .height(20.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color.White.copy(alpha = alpha))
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(80.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = alpha))
+            )
+        }
+    }
+}
+
+@Composable
 private fun MacroProgressBar(
     label: String,
     current: Int,
@@ -473,7 +710,7 @@ private fun GlassAiScannerHeroCard(onNavigateToScanner: () -> Unit) {
         shape = RoundedCornerShape(24.dp)
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -494,7 +731,7 @@ private fun GlassAiScannerHeroCard(onNavigateToScanner: () -> Unit) {
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "AI Fridge & Ingredient Scanner 📸",
+                        text = "AI Fridge & Ingredient Scanner",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = Color.White

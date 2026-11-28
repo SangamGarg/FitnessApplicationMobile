@@ -77,5 +77,29 @@ class AppContainer {
             tokenStorageManager = tokenStorageManager
         )
 
+    val chatRepository: com.muscleplay.app.feature.profile.support.data.ChatRepository =
+        com.muscleplay.app.feature.profile.support.data.ChatRepositoryImpl(
+            apiClient = apiClient,
+            tokenStorageManager = tokenStorageManager
+        )
+
+    val walletRepository: com.muscleplay.app.feature.coins.data.WalletRepository =
+        com.muscleplay.app.feature.coins.data.WalletRepositoryImpl(
+            apiClient = apiClient,
+            tokenStorageManager = tokenStorageManager
+        )
+
+    val nutritionRepository: com.muscleplay.app.feature.diet.data.NutritionRepository =
+        com.muscleplay.app.feature.diet.data.NutritionRepositoryImpl(
+            apiClient = apiClient,
+            tokenStorageManager = tokenStorageManager
+        )
+
+    val exerciseRepository: com.muscleplay.app.feature.workout.data.ExerciseRepository =
+        com.muscleplay.app.feature.workout.data.ExerciseRepositoryImpl(
+            apiClient = apiClient,
+            tokenStorageManager = tokenStorageManager
+        )
+
     val mealDao: MealDao = InMemoryMealDao()
 }

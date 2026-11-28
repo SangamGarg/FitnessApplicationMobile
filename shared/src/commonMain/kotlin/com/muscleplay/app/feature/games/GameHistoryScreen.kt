@@ -76,7 +76,7 @@ fun GameHistoryScreen(
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
-                    title = { Text("Game History ⏱️", fontWeight = FontWeight.Bold, color = Color.White) },
+                    title = { Text("Game History", fontWeight = FontWeight.Bold, color = Color.White) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)

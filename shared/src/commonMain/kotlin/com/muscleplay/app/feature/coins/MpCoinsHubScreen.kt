@@ -1,5 +1,11 @@
 package com.muscleplay.app.feature.coins
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,6 +34,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stars
@@ -36,6 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -45,6 +53,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -73,7 +82,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import com.muscleplay.app.core.network.dto.WalletPackageDto
+import com.muscleplay.app.core.network.dto.WalletTransactionResponseDto
 import com.muscleplay.app.feature.coins.model.CoinsHubTab
 import com.muscleplay.app.feature.coins.model.PayoutChannel
 import com.muscleplay.app.feature.coins.model.TransactionRecord
@@ -82,13 +92,15 @@ import com.muscleplay.app.feature.coins.model.TransactionStatus
 private val OrangePrimary = Color(0xFFFF5722)
 private val OrangeSecondary = Color(0xFFFF9800)
 private val DarkBackground = Color(0xFF0F0F17)
+private val TextMuted = Color(0xFF9E9B9E)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MpCoinsHubScreen(
+    walletRepository: com.muscleplay.app.feature.coins.data.WalletRepository? = null,
     onBack: () -> Unit,
-    viewModel: MpCoinsHubViewModel = viewModel { MpCoinsHubViewModel() },
 ) {
+    val viewModel = remember(walletRepository) { MpCoinsHubViewModel(walletRepository) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val clipboardManager = LocalClipboardManager.current
 
@@ -128,28 +140,43 @@ fun MpCoinsHubScreen(
                 )
             }
         }, topBar = {
+            val walletHome = (uiState.homeState as? WalletHomeUiState.Success)?.homeData
+            val appBarTitle = walletHome?.title?.ifBlank { null } ?: "MP Coins"
+            val appBarSubtitle = walletHome?.subtitle?.ifBlank { null }
+
             TopAppBar(
                 title = {
-                Text(
-                    "MP Coins", fontWeight = FontWeight.ExtraBold, color = Color.White
-                )
-            }, navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White
-                    )
-                }
-            }, actions = {
-                IconButton(onClick = { showPolicyBottomSheet = true }) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.HelpOutline,
-                        contentDescription = "Rules & Economy Policy",
-                        tint = OrangeSecondary
-                    )
-                }
-            }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                    Column {
+                        Text(
+                            text = appBarTitle,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                        appBarSubtitle?.let { sub ->
+                            Text(
+                                text = sub,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.7f)
+                            )
+                        }
+                    }
+                }, navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color.White
+                        )
+                    }
+                }, actions = {
+                    IconButton(onClick = { showPolicyBottomSheet = true }) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.HelpOutline,
+                            contentDescription = "Rules & Economy Policy",
+                            tint = OrangeSecondary
+                        )
+                    }
+                }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
             )
         }) { innerPadding ->
             Column(
@@ -157,103 +184,150 @@ fun MpCoinsHubScreen(
             ) {
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Balance Hero Card with Status Badge & Progress Indicator
-                GlassCoinCard {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(
-                                8.dp, Alignment.CenterHorizontally
-                            ),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                // Balance Hero Card with Loading Shimmer, Error Retry, and Live Success Data
+                when (val homeState = uiState.homeState) {
+                    is WalletHomeUiState.Loading -> {
+                        ShimmerBalanceHeroCard()
+                    }
 
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "CURRENT MP COINS BALANCE",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = OrangeSecondary,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.2.sp
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                            }
-                            Surface(
-                                color = if (uiState.availableCoins >= 1000) Color(0xFF4CAF50).copy(
-                                    alpha = 0.2f
-                                ) else OrangePrimary.copy(alpha = 0.2f),
-                                shape = RoundedCornerShape(14.dp),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    if (uiState.availableCoins >= 1000) Color(0xFF4CAF50) else OrangePrimary
-                                )
+                    is WalletHomeUiState.Success -> {
+                        val homeData = homeState.homeData
+                        val balanceBox = homeData.balanceBox
+                        val cardTitle = balanceBox?.title?.ifBlank { null } ?: "CURRENT MP COINS BALANCE"
+                        val currentBal = balanceBox?.currentBalance ?: uiState.availableCoins.toLong()
+                        val isEligible = currentBal >= 1000
+                        val eligibleStatusText = if (isEligible) {
+                            balanceBox?.eligibleString?.ifBlank { null } ?: "Eligible to Cashout"
+                        } else {
+                            balanceBox?.threshouldReqString?.ifBlank { null } ?: "1,000 MP Min for Cashout"
+                        }
+                        val thresholdProgress = (balanceBox?.thresholdProgress?.toFloat() ?: (currentBal.toFloat() / 1000f)).coerceIn(0f, 1f)
+                        val currencyValue = balanceBox?.currencyValue ?: (currentBal / 100.0)
+
+                        GlassCoinCard {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                Text(
-                                    text = if (uiState.availableCoins >= 1000) "Eligible to Cashout 🎉" else "1,000 MP Min for Cashout",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (uiState.availableCoins >= 1000) Color(0xFF4CAF50) else OrangeSecondary,
-                                    modifier = Modifier.padding(
-                                        horizontal = 10.dp, vertical = 6.dp
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = cardTitle,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = OrangeSecondary,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 1.2.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                    }
+                                    Surface(
+                                        color = if (isEligible) Color(0xFF4CAF50).copy(alpha = 0.2f) else OrangePrimary.copy(alpha = 0.2f),
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = androidx.compose.foundation.BorderStroke(
+                                            1.dp,
+                                            if (isEligible) Color(0xFF4CAF50) else OrangePrimary
+                                        )
+                                    ) {
+                                        Text(
+                                            text = eligibleStatusText,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isEligible) Color(0xFF4CAF50) else OrangeSecondary,
+                                            modifier = Modifier.padding(
+                                                horizontal = 10.dp, vertical = 6.dp
+                                            )
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(32.dp).clip(CircleShape)
+                                            .background(OrangeSecondary.copy(alpha = 0.25f))
+                                            .border(1.dp, OrangeSecondary, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Default.MonetizationOn,
+                                            contentDescription = null,
+                                            tint = OrangeSecondary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = "$currentBal MP",
+                                        style = MaterialTheme.typography.headlineLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
                                     )
-                                )
-                            }
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier.size(32.dp).clip(CircleShape)
-                                    .background(OrangeSecondary.copy(alpha = 0.25f))
-                                    .border(1.dp, OrangeSecondary, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Default.MonetizationOn,
-                                    contentDescription = null,
-                                    tint = OrangeSecondary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                            Text(
-                                text = "${uiState.availableCoins} MP",
-                                style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
-                            )
-                        }
+                                }
 
-                        // Linear Progress Indicator towards 1,000 MP Cashout Threshold
-                        val thresholdProgress =
-                            (uiState.availableCoins.toFloat() / 1000f).coerceIn(0f, 1f)
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                // Linear Progress Indicator
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "Cashout Threshold Progress (${(thresholdProgress * 100).toInt()}%)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color.White.copy(alpha = 0.7f)
+                                        )
+                                        Text(
+                                            text = "₹$currencyValue Value",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = OrangeSecondary
+                                        )
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { thresholdProgress },
+                                        modifier = Modifier.fillMaxWidth().height(8.dp)
+                                            .clip(RoundedCornerShape(4.dp)),
+                                        color = if (isEligible) Color(0xFF4CAF50) else OrangePrimary,
+                                        trackColor = Color.White.copy(alpha = 0.1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    is WalletHomeUiState.Error -> {
+                        Surface(
+                            color = OrangePrimary.copy(alpha = 0.15f),
+                            shape = RoundedCornerShape(20.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, OrangePrimary.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "Cashout Threshold Progress (${(thresholdProgress * 100).toInt()}%)",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.7f)
+                                    text = homeState.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                Text(
-                                    text = "₹${(uiState.availableCoins / 100.0)} Value",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = OrangeSecondary
-                                )
+                                OutlinedButton(
+                                    onClick = { viewModel.loadWalletHome(forceRefresh = true) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, OrangePrimary),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = OrangePrimary)
+                                ) {
+                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Retry", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
-                            LinearProgressIndicator(
-                                progress = { thresholdProgress },
-                                modifier = Modifier.fillMaxWidth().height(8.dp)
-                                    .clip(RoundedCornerShape(4.dp)),
-                                color = if (uiState.availableCoins >= 1000) Color(0xFF4CAF50) else OrangePrimary,
-                                trackColor = Color.White.copy(alpha = 0.1f)
-                            )
                         }
                     }
                 }
@@ -335,122 +409,116 @@ fun MpCoinsHubScreen(
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                             contentPadding = PaddingValues(bottom = 90.dp)
                         ) {
-                            // Promo Banner
-                            item {
-                                Surface(
-                                    color = OrangePrimary.copy(alpha = 0.18f),
-                                    shape = RoundedCornerShape(18.dp),
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        1.dp, OrangePrimary.copy(alpha = 0.4f)
-                                    ),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(14.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Stars,
-                                            contentDescription = null,
-                                            tint = OrangeSecondary,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                        Text(
-                                            text = "🔥 Spend MP Coins in paid challenges to double your reward pool!",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
+                            when (val state = uiState.buyState) {
+                                is WalletBuyUiState.Loading -> {
+                                    items(3) {
+                                        ShimmerPackCard()
                                     }
                                 }
-                            }
 
-                            // Coin Packs List
-                            items(uiState.coinPacks, key = { it.id }) { pack ->
-                                GlassCoinCard {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.weight(1f),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier.size(46.dp).clip(CircleShape)
-                                                    .background(OrangePrimary.copy(alpha = 0.25f))
-                                                    .border(
-                                                        1.dp,
-                                                        OrangePrimary.copy(alpha = 0.5f),
-                                                        CircleShape
-                                                    ), contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.Savings,
-                                                    contentDescription = null,
-                                                    tint = OrangeSecondary,
-                                                    modifier = Modifier.size(24.dp)
-                                                )
-                                            }
+                                is WalletBuyUiState.Success -> {
+                                    val buyData = state.buyData
+                                    val packages = buyData.packages
 
-                                            Column(
-                                                modifier = Modifier.weight(1f),
-                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    // Dynamic Promo / Title Banner from API
+                                    if (!buyData.title.isNullOrBlank() || !buyData.description.isNullOrBlank() || !buyData.subtitle.isNullOrBlank()) {
+                                        item {
+                                            Surface(
+                                                color = OrangePrimary.copy(alpha = 0.18f),
+                                                shape = RoundedCornerShape(18.dp),
+                                                border = androidx.compose.foundation.BorderStroke(
+                                                    1.dp, OrangePrimary.copy(alpha = 0.4f)
+                                                ),
+                                                modifier = Modifier.fillMaxWidth()
                                             ) {
-                                                pack.tagText?.let { tag ->
-                                                    Surface(
-                                                        color = OrangeSecondary,
-                                                        shape = RoundedCornerShape(6.dp)
-                                                    ) {
-                                                        Text(
-                                                            text = tag,
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = Color.White,
-                                                            maxLines = 1,
-                                                            softWrap = false,
-                                                            modifier = Modifier.padding(
-                                                                horizontal = 6.dp,
-                                                                vertical = 2.dp
-                                                            )
+                                                Row(
+                                                    modifier = Modifier.padding(14.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                ) {
+                                                    Icon(
+                                                        Icons.Default.Stars,
+                                                        contentDescription = null,
+                                                        tint = OrangeSecondary,
+                                                        modifier = Modifier.size(24.dp)
+                                                    )
+                                                    Column(
+                                                        verticalArrangement = Arrangement.spacedBy(
+                                                            2.dp
                                                         )
+                                                    ) {
+                                                        buyData.title?.ifBlank { null }
+                                                            ?.let { titleText ->
+                                                                Text(
+                                                                    text = titleText,
+                                                                    style = MaterialTheme.typography.titleSmall,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    color = Color.White
+                                                                )
+                                                            }
+                                                        (buyData.description?.ifBlank { null }
+                                                            ?: buyData.subtitle?.ifBlank { null })?.let { descText ->
+                                                            Text(
+                                                                text = descText,
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = Color.White.copy(alpha = 0.85f)
+                                                            )
+                                                        }
                                                     }
                                                 }
-                                                Text(
-                                                    text = "${pack.coinsAmount} MP Coins",
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = Color.White,
-                                                    maxLines = 1
-                                                )
-                                                Text(
-                                                    text = if (pack.bonusCoins > 0) "Includes +${pack.bonusCoins} Bonus Coins" else "No Bonus",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = Color.White.copy(alpha = 0.6f),
-                                                    maxLines = 1
+                                            }
+                                        }
+                                    }
+
+                                    if (packages.isEmpty()) {
+                                        item {
+                                            Text(
+                                                text = "No packages available right now.",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = TextMuted,
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                                modifier = Modifier.fillMaxWidth()
+                                                    .padding(vertical = 32.dp)
+                                            )
+                                        }
+                                    } else {
+                                        packages.forEach { pack ->
+                                            item(key = pack.id) {
+                                                GlassCoinPackItemCard(
+                                                    pack = pack,
+                                                    onBuy = { viewModel.initiatePurchaseTest(pack) }
                                                 )
                                             }
                                         }
+                                    }
+                                }
 
-                                        Spacer(modifier = Modifier.width(8.dp))
-
-                                        Button(
-                                            onClick = { viewModel.buyCoinPack(pack) },
-                                            shape = RoundedCornerShape(14.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary),
-                                            contentPadding = PaddingValues(
-                                                horizontal = 12.dp, vertical = 8.dp
-                                            )
+                                is WalletBuyUiState.Error -> {
+                                    item {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                                .padding(vertical = 20.dp)
                                         ) {
                                             Text(
-                                                pack.priceText,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.White,
-                                                maxLines = 1
+                                                text = state.message,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = TextMuted
                                             )
+                                            OutlinedButton(
+                                                onClick = { viewModel.loadWalletBuy(forceRefresh = true) },
+                                                shape = RoundedCornerShape(10.dp),
+                                                border = androidx.compose.foundation.BorderStroke(
+                                                    1.dp,
+                                                    OrangePrimary
+                                                ),
+                                                colors = ButtonDefaults.outlinedButtonColors(
+                                                    contentColor = OrangePrimary
+                                                )
+                                            ) {
+                                                Text("Retry", fontWeight = FontWeight.Bold)
+                                            }
                                         }
                                     }
                                 }
@@ -464,191 +532,275 @@ fun MpCoinsHubScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                             contentPadding = PaddingValues(bottom = 90.dp)
                         ) {
-                            // Referral Hero Card
-                            item {
-                                GlassCoinCard {
-                                    Column(
-                                        modifier = Modifier.padding(15.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier.size(48.dp).clip(CircleShape)
-                                                    .background(OrangePrimary.copy(alpha = 0.25f)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.CardGiftcard,
-                                                    contentDescription = null,
-                                                    tint = OrangeSecondary,
-                                                    modifier = Modifier.size(28.dp)
-                                                )
-                                            }
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    "Invite Friends, Earn 150 MP Coins each! 🎉",
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = Color.White
-                                                )
-                                                Text(
-                                                    "Your friend gets 100 MP starter coins, and you receive 150 MP Coins when they complete their first challenge.",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = Color.White.copy(alpha = 0.8f)
-                                                )
-                                            }
-                                        }
+                            when (val state = uiState.earnState) {
+                                is WalletEarnUiState.Loading -> {
+                                    items(2) {
+                                        ShimmerEarnCard()
                                     }
                                 }
-                            }
 
-                            // Referral Code & Share Actions
-                            item {
-                                GlassCoinCard {
-                                    Column(
-                                        modifier = Modifier.padding(20.dp),
-                                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                                    ) {
-                                        Text(
-                                            "Your Unique Referral Code",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = OrangeSecondary,
-                                            fontWeight = FontWeight.Bold
-                                        )
+                                is WalletEarnUiState.Success -> {
+                                    val earn = state.earnData
+                                    val refBox = earn.referralBox
+                                    val friends = earn.referredFriends
 
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth()
-                                                .clip(RoundedCornerShape(16.dp))
-                                                .background(Color.White.copy(alpha = 0.08f)).border(
-                                                    1.dp,
-                                                    OrangePrimary.copy(alpha = 0.4f),
-                                                    RoundedCornerShape(16.dp)
-                                                ).padding(horizontal = 16.dp, vertical = 10.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                uiState.userReferralCode,
-                                                style = MaterialTheme.typography.titleLarge,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = Color.White,
-                                                letterSpacing = 2.sp
-                                            )
-
-                                            Button(
-                                                onClick = {
-                                                    clipboardManager.setText(AnnotatedString(uiState.userReferralCode))
-                                                    snackbarMessage =
-                                                        "Copied referral code ${uiState.userReferralCode}!"
-                                                },
-                                                shape = RoundedCornerShape(12.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)
+                                    item {
+                                        GlassCoinCard {
+                                            Column(
+                                                modifier = Modifier.padding(15.dp),
+                                                verticalArrangement = Arrangement.spacedBy(12.dp)
                                             ) {
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                                 ) {
-                                                    Icon(
-                                                        Icons.Default.ContentCopy,
-                                                        contentDescription = "Copy",
-                                                        modifier = Modifier.size(12.dp)
-                                                    )
-                                                    Text("Copy", fontWeight = FontWeight.Bold)
+                                                    Box(
+                                                        modifier = Modifier.size(48.dp)
+                                                            .clip(CircleShape)
+                                                            .background(OrangePrimary.copy(alpha = 0.25f)),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Default.CardGiftcard,
+                                                            contentDescription = null,
+                                                            tint = OrangeSecondary,
+                                                            modifier = Modifier.size(28.dp)
+                                                        )
+                                                    }
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            earn.title
+                                                                ?: "Invite Friends, Earn MP Coins! 🎉",
+                                                            style = MaterialTheme.typography.titleMedium,
+                                                            fontWeight = FontWeight.Medium,
+                                                            color = Color.White
+                                                        )
+                                                        Text(
+                                                            earn.description
+                                                                ?: "Your friend gets starter bonus, and you receive MP Coins when they join.",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = Color.White.copy(alpha = 0.8f)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
+                                    }
 
-                                        // Share Invite Link Action
-                                        Button(
-                                            onClick = {
-                                                snackbarMessage = "Copied share link to clipboard!"
-                                                clipboardManager.setText(AnnotatedString(uiState.referralShareText))
-                                            },
-                                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                                            shape = RoundedCornerShape(16.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    item {
+                                        GlassCoinCard {
+                                            Column(
+                                                modifier = Modifier.padding(20.dp),
+                                                verticalArrangement = Arrangement.spacedBy(14.dp)
                                             ) {
-                                                Icon(Icons.Default.Share, contentDescription = null)
                                                 Text(
-                                                    "Share Invite Link",
+                                                    refBox?.header ?: "Your Unique Referral Code",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = OrangeSecondary,
                                                     fontWeight = FontWeight.Bold
                                                 )
+
+                                                val refCode =
+                                                    refBox?.referralCode ?: uiState.userReferralCode
+
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth()
+                                                        .clip(RoundedCornerShape(16.dp))
+                                                        .background(Color.White.copy(alpha = 0.08f))
+                                                        .border(
+                                                            1.dp,
+                                                            OrangePrimary.copy(alpha = 0.4f),
+                                                            RoundedCornerShape(16.dp)
+                                                        ).padding(
+                                                            horizontal = 16.dp,
+                                                            vertical = 10.dp
+                                                        ),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        refCode,
+                                                        style = MaterialTheme.typography.titleLarge,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = Color.White,
+                                                        letterSpacing = 2.sp
+                                                    )
+
+                                                    Button(
+                                                        onClick = {
+                                                            clipboardManager.setText(AnnotatedString(refCode))
+                                                            snackbarMessage = "Copied referral code $refCode!"
+                                                        },
+                                                        modifier = Modifier.height(34.dp),
+                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)
+                                                    ) {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                        ) {
+                                                            Icon(
+                                                                Icons.Default.ContentCopy,
+                                                                contentDescription = "Copy",
+                                                                modifier = Modifier.size(14.dp)
+                                                            )
+                                                            Text(
+                                                                "Copy",
+                                                                fontWeight = FontWeight.Bold,
+                                                                fontSize = 12.sp
+                                                            )
+                                                        }
+                                                    }
+                                                }
+
+                                                Button(
+                                                    onClick = {
+                                                        val shareText =
+                                                            "Join me on MusclePlay! Use my code $refCode for bonus MP Coins: https://muscleplay.app/ref/$refCode"
+                                                        snackbarMessage =
+                                                            "Copied share link to clipboard!"
+                                                        clipboardManager.setText(
+                                                            AnnotatedString(
+                                                                shareText
+                                                            )
+                                                        )
+                                                    },
+                                                    modifier = Modifier.fillMaxWidth()
+                                                        .height(48.dp),
+                                                    shape = RoundedCornerShape(16.dp),
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = OrangePrimary
+                                                    )
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(
+                                                            8.dp
+                                                        )
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Default.Share,
+                                                            contentDescription = null
+                                                        )
+                                                        Text(
+                                                            "Share Invite Link",
+                                                            fontWeight = FontWeight.Bold
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
-                                }
-                            }
 
-                            // Milestone Stats Header
-                            item {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        "Friends Invited: ${uiState.totalFriendsInvited}",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                    Text(
-                                        "Earned: ${uiState.referralCoinsEarned} MP",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = OrangeSecondary
-                                    )
-                                }
-                            }
-
-                            // Referral Activity List
-                            items(uiState.referrals, key = { it.id }) { ref ->
-                                GlassCoinCard {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    item {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
                                             Text(
-                                                ref.friendName,
+                                                refBox?.friendInvitedText
+                                                    ?: "Friends Invited: ${refBox?.totalFriendsInvited ?: 0}",
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color.White
                                             )
                                             Text(
-                                                ref.statusText,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = Color.White.copy(alpha = 0.7f)
-                                            )
-                                            Text(
-                                                ref.dateIso,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = Color.White.copy(alpha = 0.5f)
+                                                "Earned: ${refBox?.totalEarnedMpCoins ?: 0} MP",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = OrangeSecondary
                                             )
                                         }
+                                    }
 
-                                        Surface(
-                                            color = if (ref.isCompleted) Color(0xFF4CAF50).copy(
-                                                alpha = 0.2f
-                                            ) else OrangeSecondary.copy(alpha = 0.2f),
-                                            shape = RoundedCornerShape(8.dp)
+                                    if (friends.isEmpty()) {
+                                        item {
+                                            Text(
+                                                text = "No referred friends yet. Share your code to earn MP Coins!",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = TextMuted,
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                                modifier = Modifier.fillMaxWidth()
+                                                    .padding(vertical = 20.dp)
+                                            )
+                                        }
+                                    } else {
+                                        friends.forEach { friendDto: com.muscleplay.app.core.network.dto.ReferralFriendDto ->
+                                            item {
+                                                GlassCoinCard {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth()
+                                                            .padding(14.dp),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Column(
+                                                            verticalArrangement = Arrangement.spacedBy(
+                                                                2.dp
+                                                            )
+                                                        ) {
+                                                            Text(
+                                                                friendDto.name ?: "Friend",
+                                                                style = MaterialTheme.typography.titleSmall,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = Color.White
+                                                            )
+                                                            Text(
+                                                                friendDto.status ?: "Joined",
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = Color.White.copy(alpha = 0.7f)
+                                                            )
+                                                        }
+
+                                                        Surface(
+                                                            color = Color(0xFF4CAF50).copy(alpha = 0.2f),
+                                                            shape = RoundedCornerShape(8.dp)
+                                                        ) {
+                                                            Text(
+                                                                text = "+${friendDto.earnedCoins} MP ✓",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = Color(0xFF4CAF50),
+                                                                modifier = Modifier.padding(
+                                                                    horizontal = 8.dp,
+                                                                    vertical = 4.dp
+                                                                )
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                is WalletEarnUiState.Error -> {
+                                    item {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                                .padding(vertical = 20.dp)
                                         ) {
                                             Text(
-                                                text = if (ref.isCompleted) "+${ref.rewardCoins} MP ✓" else "Pending",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (ref.isCompleted) Color(0xFF4CAF50) else OrangeSecondary,
-                                                modifier = Modifier.padding(
-                                                    horizontal = 8.dp, vertical = 4.dp
-                                                )
+                                                text = state.message,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = TextMuted
                                             )
+                                            OutlinedButton(
+                                                onClick = { viewModel.loadWalletEarn(forceRefresh = true) },
+                                                shape = RoundedCornerShape(10.dp),
+                                                border = androidx.compose.foundation.BorderStroke(
+                                                    1.dp,
+                                                    OrangePrimary
+                                                ),
+                                                colors = ButtonDefaults.outlinedButtonColors(
+                                                    contentColor = OrangePrimary
+                                                )
+                                            ) {
+                                                Text("Retry", fontWeight = FontWeight.Bold)
+                                            }
                                         }
                                     }
                                 }
@@ -662,6 +814,16 @@ fun MpCoinsHubScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                             contentPadding = PaddingValues(bottom = 90.dp)
                         ) {
+                            val cashoutData = (uiState.cashoutState as? WalletCashoutUiState.Success)?.cashoutData
+                            val headerTitle = cashoutData?.title?.ifBlank { null } ?: "Cashout & Rewards Redemption 💸"
+                            val headerSubtitle = cashoutData?.subtitle?.ifBlank { null } ?: "Convert your MP Coins into real cash transferred to your account."
+
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(headerTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                    Text(headerSubtitle, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
+                                }
+                            }
                             // Amount Selection & Financial Breakdown
                             item {
                                 GlassCoinCard {
@@ -782,35 +944,46 @@ fun MpCoinsHubScreen(
                                             when (uiState.selectedChannel) {
                                                 PayoutChannel.UPI -> {
                                                     OutlinedTextField(
-                                                        value = uiState.upiForm.fullName,
-                                                        onValueChange = {
-                                                            viewModel.updateUpiForm(
-                                                                fullName = it
-                                                            )
-                                                        },
-                                                        label = { Text("Account Legal Name") },
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        colors = inputColors()
-                                                    )
-                                                    OutlinedTextField(
                                                         value = uiState.upiForm.upiId,
                                                         onValueChange = {
                                                             viewModel.updateUpiForm(
                                                                 upiId = it
                                                             )
                                                         },
-                                                        label = { Text("UPI ID / VPA (regex: name@upi)") },
+                                                        label = { Text("UPI ID (VPA) *") },
+                                                        placeholder = { Text("example@upi", color = Color.White.copy(alpha = 0.3f)) },
+                                                        isError = uiState.upiForm.upiId.isNotBlank() && !uiState.isUpiValid,
                                                         modifier = Modifier.fillMaxWidth(),
                                                         colors = inputColors()
                                                     )
+                                                    uiState.upiValidationError?.let { err ->
+                                                        if (uiState.upiForm.upiId.isNotBlank()) {
+                                                            Text(err, style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF5252))
+                                                        }
+                                                    }
+
                                                     OutlinedTextField(
-                                                        value = uiState.upiForm.confirmUpiId,
+                                                        value = uiState.upiForm.accountHolderName,
                                                         onValueChange = {
                                                             viewModel.updateUpiForm(
-                                                                confirmUpiId = it
+                                                                accountHolderName = it
                                                             )
                                                         },
-                                                        label = { Text("Confirm UPI ID") },
+                                                        label = { Text("Account Holder Name (Optional)") },
+                                                        placeholder = { Text("As per bank account", color = Color.White.copy(alpha = 0.3f)) },
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        colors = inputColors()
+                                                    )
+
+                                                    OutlinedTextField(
+                                                        value = uiState.upiForm.upiProvider,
+                                                        onValueChange = {
+                                                            viewModel.updateUpiForm(
+                                                                upiProvider = it
+                                                            )
+                                                        },
+                                                        label = { Text("UPI Provider / App (Optional)") },
+                                                        placeholder = { Text("Google Pay, PhonePe, Paytm, etc.", color = Color.White.copy(alpha = 0.3f)) },
                                                         modifier = Modifier.fillMaxWidth(),
                                                         colors = inputColors()
                                                     )
@@ -824,118 +997,100 @@ fun MpCoinsHubScreen(
                                                                 accountHolderName = it
                                                             )
                                                         },
-                                                        label = { Text("Bank Account Holder Name") },
+                                                        label = { Text("Account Holder Name *") },
+                                                        placeholder = { Text("Full name registered with bank", color = Color.White.copy(alpha = 0.3f)) },
+                                                        isError = uiState.bankForm.accountHolderName.isNotBlank() && uiState.bankNameValidationError != null,
                                                         modifier = Modifier.fillMaxWidth(),
                                                         colors = inputColors()
                                                     )
+                                                    uiState.bankNameValidationError?.let { err ->
+                                                        if (uiState.bankForm.accountHolderName.isNotBlank()) {
+                                                            Text(err, style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF5252))
+                                                        }
+                                                    }
+
                                                     OutlinedTextField(
                                                         value = uiState.bankForm.accountNumber,
                                                         onValueChange = {
                                                             viewModel.updateBankForm(
-                                                                accountNumber = it
+                                                                accountNumber = it.filter { char -> char.isDigit() }
                                                             )
                                                         },
-                                                        label = { Text("Bank Account Number") },
+                                                        label = { Text("Bank Account Number *") },
+                                                        placeholder = { Text("8-18 digits", color = Color.White.copy(alpha = 0.3f)) },
+                                                        isError = uiState.bankForm.accountNumber.isNotBlank() && uiState.bankAccountNumValidationError != null,
                                                         modifier = Modifier.fillMaxWidth(),
                                                         colors = inputColors()
                                                     )
+                                                    uiState.bankAccountNumValidationError?.let { err ->
+                                                        if (uiState.bankForm.accountNumber.isNotBlank()) {
+                                                            Text(err, style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF5252))
+                                                        }
+                                                    }
+
                                                     OutlinedTextField(
                                                         value = uiState.bankForm.confirmAccountNumber,
                                                         onValueChange = {
                                                             viewModel.updateBankForm(
-                                                                confirmAccountNumber = it
+                                                                confirmAccountNumber = it.filter { char -> char.isDigit() }
                                                             )
                                                         },
-                                                        label = { Text("Confirm Account Number") },
+                                                        label = { Text("Confirm Account Number *") },
+                                                        placeholder = { Text("Re-enter account number", color = Color.White.copy(alpha = 0.3f)) },
+                                                        isError = uiState.bankForm.confirmAccountNumber.isNotBlank() && uiState.bankConfirmAccountNumValidationError != null,
                                                         modifier = Modifier.fillMaxWidth(),
                                                         colors = inputColors()
                                                     )
+                                                    uiState.bankConfirmAccountNumValidationError?.let { err ->
+                                                        if (uiState.bankForm.confirmAccountNumber.isNotBlank()) {
+                                                            Text(err, style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF5252))
+                                                        }
+                                                    }
+
                                                     OutlinedTextField(
                                                         value = uiState.bankForm.ifscCode,
                                                         onValueChange = {
                                                             viewModel.updateBankForm(
-                                                                ifscCode = it
+                                                                ifscCode = it.uppercase()
                                                             )
                                                         },
-                                                        label = { Text("IFSC Code (e.g. HDFC0001234)") },
+                                                        label = { Text("IFSC Code *") },
+                                                        placeholder = { Text("SBIN0001234", color = Color.White.copy(alpha = 0.3f)) },
+                                                        isError = uiState.bankForm.ifscCode.isNotBlank() && uiState.bankIfscValidationError != null,
                                                         modifier = Modifier.fillMaxWidth(),
                                                         colors = inputColors()
                                                     )
-                                                }
-
-                                                PayoutChannel.PAYPAL -> {
-                                                    OutlinedTextField(
-                                                        value = uiState.paypalForm.fullName,
-                                                        onValueChange = {
-                                                            viewModel.updatePaypalForm(
-                                                                fullName = it
-                                                            )
-                                                        },
-                                                        label = { Text("Registered Legal Name") },
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        colors = inputColors()
-                                                    )
-                                                    OutlinedTextField(
-                                                        value = uiState.paypalForm.paypalEmail,
-                                                        onValueChange = {
-                                                            viewModel.updatePaypalForm(
-                                                                paypalEmail = it
-                                                            )
-                                                        },
-                                                        label = { Text("PayPal Registered Email") },
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        colors = inputColors()
-                                                    )
-                                                    OutlinedTextField(
-                                                        value = uiState.paypalForm.confirmEmail,
-                                                        onValueChange = {
-                                                            viewModel.updatePaypalForm(
-                                                                confirmEmail = it
-                                                            )
-                                                        },
-                                                        label = { Text("Confirm PayPal Email") },
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        colors = inputColors()
-                                                    )
-                                                }
-
-                                                PayoutChannel.STRIPE -> {
-                                                    Row(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        Column(modifier = Modifier.weight(1f)) {
-                                                            Text(
-                                                                text = if (uiState.stripeForm.isConnected) "Stripe Connected ✓" else "Stripe Connect Direct Deposit",
-                                                                style = MaterialTheme.typography.titleMedium,
-                                                                fontWeight = FontWeight.Bold,
-                                                                color = Color.White
-                                                            )
-                                                            Text(
-                                                                text = if (uiState.stripeForm.isConnected) "Account: ${uiState.stripeForm.accountId}" else "Connect your bank account globally via Stripe",
-                                                                style = MaterialTheme.typography.bodySmall,
-                                                                color = Color.White.copy(alpha = 0.6f)
-                                                            )
-                                                        }
-
-                                                        Spacer(modifier = Modifier.width(12.dp))
-
-                                                        Button(
-                                                            onClick = { viewModel.toggleStripeConnect() },
-                                                            colors = ButtonDefaults.buttonColors(
-                                                                containerColor = if (uiState.stripeForm.isConnected) Color(
-                                                                    0xFF4CAF50
-                                                                ) else OrangePrimary
-                                                            )
-                                                        ) {
-                                                            Text(
-                                                                text = if (uiState.stripeForm.isConnected) "Disconnect" else "Connect Stripe",
-                                                                fontWeight = FontWeight.Bold,
-                                                                maxLines = 1
-                                                            )
+                                                    uiState.bankIfscValidationError?.let { err ->
+                                                        if (uiState.bankForm.ifscCode.isNotBlank()) {
+                                                            Text(err, style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF5252))
                                                         }
                                                     }
+
+                                                    OutlinedTextField(
+                                                        value = uiState.bankForm.bankName,
+                                                        onValueChange = {
+                                                            viewModel.updateBankForm(
+                                                                bankName = it
+                                                            )
+                                                        },
+                                                        label = { Text("Bank Name (Optional)") },
+                                                        placeholder = { Text("State Bank of India, HDFC, etc.", color = Color.White.copy(alpha = 0.3f)) },
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        colors = inputColors()
+                                                    )
+
+                                                    OutlinedTextField(
+                                                        value = uiState.bankForm.accountType,
+                                                        onValueChange = {
+                                                            viewModel.updateBankForm(
+                                                                accountType = it
+                                                            )
+                                                        },
+                                                        label = { Text("Account Type (Optional)") },
+                                                        placeholder = { Text("Savings / Current", color = Color.White.copy(alpha = 0.3f)) },
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        colors = inputColors()
+                                                    )
                                                 }
                                             }
 
@@ -995,8 +1150,9 @@ fun MpCoinsHubScreen(
                                             text = when {
                                                 uiState.selectedCoins < 1000 -> "⚠️ Minimum redemption threshold is 1,000 MP Coins."
                                                 uiState.selectedCoins > uiState.availableCoins -> "⚠️ Selected amount exceeds your available balance."
-                                                !uiState.isFormValid -> "⚠️ Please enter valid payout details for ${uiState.selectedChannel.label}."
-                                                else -> "⚠️ Unable to process cashout request."
+                                                uiState.selectedChannel == PayoutChannel.UPI && !uiState.isUpiValid -> "⚠️ ${uiState.upiValidationError ?: "Please enter a valid UPI ID (e.g. name@upi)"}"
+                                                uiState.selectedChannel == PayoutChannel.BANK_TRANSFER && !uiState.isBankValid -> "⚠️ ${uiState.bankNameValidationError ?: uiState.bankAccountNumValidationError ?: uiState.bankConfirmAccountNumValidationError ?: uiState.bankIfscValidationError ?: "Please fill required bank details"}"
+                                                else -> "⚠️ Please complete required payout details."
                                             },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = OrangeSecondary,
@@ -1014,62 +1170,69 @@ fun MpCoinsHubScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             contentPadding = PaddingValues(bottom = 90.dp)
                         ) {
-                            items(uiState.transactions, key = { it.id }) { tx ->
-                                TransactionRowCard(record = tx)
+                            when (val state = uiState.historyState) {
+                                is WalletHistoryUiState.Loading -> {
+                                    items(4) {
+                                        ShimmerHistoryCard()
+                                    }
+                                }
+
+                                is WalletHistoryUiState.Success -> {
+                                    state.items.forEachIndexed { index, txDto ->
+                                        item(key = txDto.id ?: index.toLong()) {
+                                            ApiTransactionRowCard(dto = txDto)
+                                        }
+                                    }
+                                }
+
+                                is WalletHistoryUiState.Empty -> {
+                                    item {
+                                        Text(
+                                            text = "No transactions yet. Start playing games or purchasing coins!",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = TextMuted,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                            modifier = Modifier.fillMaxWidth()
+                                                .padding(vertical = 40.dp)
+                                        )
+                                    }
+                                }
+
+                                is WalletHistoryUiState.Error -> {
+                                    item {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                                .padding(vertical = 20.dp)
+                                        ) {
+                                            Text(
+                                                text = state.message,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = TextMuted
+                                            )
+                                            OutlinedButton(
+                                                onClick = {
+                                                    viewModel.loadWalletTransactions(
+                                                        forceRefresh = true
+                                                    )
+                                                },
+                                                shape = RoundedCornerShape(10.dp),
+                                                border = androidx.compose.foundation.BorderStroke(
+                                                    1.dp,
+                                                    OrangePrimary
+                                                ),
+                                                colors = ButtonDefaults.outlinedButtonColors(
+                                                    contentColor = OrangePrimary
+                                                )
+                                            ) {
+                                                Text("Retry", fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
-                    }
-                }
-            }
-        }
-
-        // Rules & Economy Policy Sheet
-        if (showPolicyBottomSheet) {
-            ModalBottomSheet(
-                onDismissRequest = { showPolicyBottomSheet = false },
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                containerColor = Color(0xFF181824)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text(
-                        text = "MP Coins Economy & Rules Policy 📜",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White
-                    )
-
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PolicyBullet(
-                            "Share & Earn (Referrals)",
-                            "Referrers receive 150 MP Coins once invited friends complete 1st workout. Friends receive 100 MP welcome starter bonus. Max 10 referrals per week."
-                        )
-                        PolicyBullet(
-                            "Gaming & Challenge Entry",
-                            "Spend MP Coins to join fitness games/challenges (e.g. 50 MP entry to win up to 100 MP)."
-                        )
-                        PolicyBullet(
-                            "Buying Coins",
-                            "Purchased coin packs are credited instantly for challenge entries and premium features."
-                        )
-                        PolicyBullet(
-                            "Redemption / Cashout Rules",
-                            "Minimum cashout threshold is 1,000 MP Coins (1,000 MP = ₹10.00). Maximum 1 cashout per 24 hours. Timeline: 1-2 business days."
-                        )
-                        PolicyBullet(
-                            "Anti-Fraud Audit",
-                            "Coins generated via emulators, fake referral self-invites, or manipulated AI metrics will be frozen during compliance review."
-                        )
-                    }
-
-                    Button(
-                        onClick = { showPolicyBottomSheet = false },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)
-                    ) {
-                        Text("Understood", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1148,7 +1311,7 @@ fun MpCoinsHubScreen(
                 },
                 title = {
                     Text(
-                        "Redemption Requested! 🎉", fontWeight = FontWeight.Bold, color = Color.White
+                        "Redemption Requested!", fontWeight = FontWeight.Bold, color = Color.White
                     )
                 },
                 text = {
@@ -1176,6 +1339,142 @@ fun MpCoinsHubScreen(
                         Text("Done", fontWeight = FontWeight.Bold)
                     }
                 })
+        }
+
+        // Temporary Test Purchase Dialog
+        val purchaseTestState = uiState.purchaseTestState
+        if (purchaseTestState is PurchaseTestState.Initiated) {
+            AlertDialog(
+                onDismissRequest = { viewModel.resetPurchaseTestState() },
+                shape = RoundedCornerShape(24.dp),
+                containerColor = Color(0xFF181824),
+                icon = {
+                    Icon(
+                        Icons.Default.MonetizationOn,
+                        contentDescription = null,
+                        tint = OrangeSecondary,
+                        modifier = Modifier.size(32.dp)
+                    )
+                },
+                title = {
+                    Text(
+                        "Simulate Test Purchase",
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Package: ${purchaseTestState.packageDto.name}",
+                            fontWeight = FontWeight.Bold,
+                            color = OrangeSecondary
+                        )
+                        Text(
+                            "Coins: ${purchaseTestState.packageDto.amountCoins} (+${purchaseTestState.packageDto.bonusCoins} Bonus)",
+                            color = Color.White
+                        )
+                        Text(
+                            "Price: ${purchaseTestState.packageDto.currency} ${purchaseTestState.packageDto.price}",
+                            color = Color.White.copy(alpha = 0.8f)
+                        )
+                        Text(
+                            "Description: ${purchaseTestState.packageDto.description}",
+                            color = Color.White.copy(alpha = 0.8f)
+                        )
+                        Text(
+                            "Txn ID: ${purchaseTestState.transactionId}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextMuted
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "⚠️ This is a temporary test flow before Google Play Billing integration.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = OrangeSecondary
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { viewModel.completePurchaseTest(success = true) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))
+                    ) {
+                        Text("Simulate Success", fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    OutlinedButton(
+                        onClick = { viewModel.completePurchaseTest(success = false) },
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFF5252)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF5252))
+                    ) {
+                        Text("Simulate Failure", fontWeight = FontWeight.Bold)
+                    }
+                }
+            )
+        }
+
+        // Rules & Policy Bottom Sheet
+        if (showPolicyBottomSheet) {
+            LaunchedEffect(Unit) {
+                viewModel.loadWalletRules()
+            }
+            ModalBottomSheet(
+                onDismissRequest = { showPolicyBottomSheet = false },
+                containerColor = Color(0xFF14141F)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    when (val rulesState = uiState.rulesState) {
+                        is WalletRulesUiState.Loading -> {
+                            CircularProgressIndicator(
+                                modifier = Modifier.align(Alignment.CenterHorizontally),
+                                color = OrangePrimary
+                            )
+                        }
+
+                        is WalletRulesUiState.Success -> {
+                            val data = rulesState.rulesData
+                            Text(
+                                data.header ?: "MP Coins Economy & Security Policy",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                            data.subheader?.let {
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.7f)
+                                )
+                            }
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+                            data.rules.forEach { rule ->
+                                PolicyBullet(
+                                    title = rule.title ?: "",
+                                    text = rule.description ?: ""
+                                )
+                            }
+                        }
+
+                        is WalletRulesUiState.Error -> {
+                            Text(
+                                rulesState.message,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.White
+                            )
+                        }
+
+                        else -> {}
+                    }
+                    Spacer(modifier = Modifier.height(20.dp))
+                }
+            }
         }
     }
 }
@@ -1313,3 +1612,296 @@ private fun inputColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = OrangePrimary,
     unfocusedBorderColor = Color.White.copy(alpha = 0.2f)
 )
+
+@Composable
+private fun GlassCoinPackItemCard(
+    pack: WalletPackageDto,
+    onBuy: () -> Unit,
+) {
+    GlassCoinCard {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(46.dp).clip(CircleShape)
+                        .background(OrangePrimary.copy(alpha = 0.25f))
+                        .border(
+                            1.dp,
+                            OrangePrimary.copy(alpha = 0.5f),
+                            CircleShape
+                        ), contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Savings,
+                        contentDescription = null,
+                        tint = OrangeSecondary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    pack.tag?.let { tag ->
+                        Surface(
+                            color = OrangeSecondary,
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = tag,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(
+                                    horizontal = 6.dp,
+                                    vertical = 2.dp
+                                )
+                            )
+                        }
+                    }
+                    Text(
+                        text = "${pack.amountCoins} MP Coins",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = if (pack.bonusCoins > 0) "Includes +${pack.bonusCoins} Bonus Coins" else "No Bonus",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.6f),
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Button(
+                onClick = onBuy,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary),
+                contentPadding = PaddingValues(
+                    horizontal = 12.dp, vertical = 8.dp
+                )
+            ) {
+                Text(
+                    "${pack.currency} ${pack.price}",
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ApiTransactionRowCard(dto: WalletTransactionResponseDto) {
+    val typeStr = dto.type?.uppercase() ?: "CREDIT"
+    val isDebit = typeStr == "DEBIT" || typeStr == "CASHOUT"
+    val statusColor = when (typeStr) {
+        "CREDIT", "PURCHASE", "EARNED", "REWARD", "COMPLETED" -> Color(0xFF4CAF50)
+        "CASHOUT", "DEBIT" -> OrangeSecondary
+        else -> Color.White
+    }
+
+    GlassCoinCard {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = dto.idempotencyKey?.ifBlank { null } ?: "Transaction Id",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted
+                )
+                Text(
+                    text = dto.reason?.ifBlank { null } ?: dto.type ?: "Wallet Transaction",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Text(
+                    text = dto.createdAt?.take(10) ?: "Recent",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted
+                )
+            }
+
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = if (isDebit) "-${dto.amountCoins ?: 0L} MP" else "+${dto.amountCoins ?: 0L} MP",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = statusColor
+                )
+                Text(
+                    text = "Bal: ${dto.balanceAfter ?: 0L} MP",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.6f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShimmerBalanceHeroCard() {
+    val infiniteTransition = rememberInfiniteTransition(label = "shimmer")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 0.2f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(800, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "alpha"
+    )
+
+    GlassCoinCard {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.5f)
+                        .height(16.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color.White.copy(alpha = alpha))
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.3f)
+                        .height(24.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = alpha))
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.4f)
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = alpha))
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color.White.copy(alpha = alpha))
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShimmerPackCard() {
+    val infiniteTransition = rememberInfiniteTransition(label = "shimmer")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 0.2f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(800, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "alpha"
+    )
+
+    GlassCoinCard {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(80.dp)
+                .background(Color.White.copy(alpha = alpha))
+        )
+    }
+}
+
+@Composable
+private fun ShimmerEarnCard() {
+    val infiniteTransition = rememberInfiniteTransition(label = "shimmer")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 0.2f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(800, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "alpha"
+    )
+
+    GlassCoinCard {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(100.dp)
+                .background(Color.White.copy(alpha = alpha))
+        )
+    }
+}
+
+@Composable
+private fun ShimmerCashoutCard() {
+    val infiniteTransition = rememberInfiniteTransition(label = "shimmer")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 0.2f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(800, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "alpha"
+    )
+
+    GlassCoinCard {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(140.dp)
+                .background(Color.White.copy(alpha = alpha))
+        )
+    }
+}
+
+@Composable
+private fun ShimmerHistoryCard() {
+    val infiniteTransition = rememberInfiniteTransition(label = "shimmer")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 0.2f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(800, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "alpha"
+    )
+
+    GlassCoinCard {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp)
+                .background(Color.White.copy(alpha = alpha))
+        )
+    }
+}

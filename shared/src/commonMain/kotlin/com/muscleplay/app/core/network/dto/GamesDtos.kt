@@ -91,11 +91,11 @@ data class RewardHistoryItemDto(
 @Serializable
 data class RewardHistoryPageResponse(
     val content: List<RewardHistoryItemDto> = emptyList(),
-    val page: GalleryPageMetadata = GalleryPageMetadata(),
+    val page: PageMetadata = PageMetadata(),
 )
 
 @Serializable
 data class GameHistoryPageResponse(
     val content: List<GameSessionResponseDto> = emptyList(),
-    val page: GalleryPageMetadata = GalleryPageMetadata(),
+    val page: PageMetadata = PageMetadata(),
 )

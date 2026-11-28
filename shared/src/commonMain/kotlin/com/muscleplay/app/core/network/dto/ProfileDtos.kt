@@ -70,7 +70,7 @@ data class ProfileHomeResponse(
 )
 
 @Serializable
-data class GalleryPageMetadata(
+data class PageMetadata(
     val size: Int = 20,
     val number: Int = 0,
     val totalElements: Long = 0L,
@@ -80,5 +80,5 @@ data class GalleryPageMetadata(
 @Serializable
 data class ProgressGalleryPageResponse(
     val content: List<ProgressGalleryResponseDto> = emptyList(),
-    val page: GalleryPageMetadata = GalleryPageMetadata(),
+    val page: PageMetadata = PageMetadata(),
 )

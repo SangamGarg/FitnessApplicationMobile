@@ -64,6 +64,7 @@ import com.muscleplay.app.feature.profile.settings.SettingsScreen
 import com.muscleplay.app.feature.profile.support.AiBotSupportScreen
 import com.muscleplay.app.feature.profile.support.EmailSupportScreen
 import com.muscleplay.app.feature.profile.support.HelpSupportScreen
+import com.muscleplay.app.feature.profile.support.PreviousConversationsScreen
 import com.muscleplay.app.feature.profile.support.MyTicketsScreen
 import com.muscleplay.app.feature.profile.support.RaiseTicketScreen
 import com.muscleplay.app.feature.splash.SplashScreen
@@ -98,6 +99,7 @@ object Routes {
     const val PROFILE_COIN_REDEMPTION = "profile_coin_redemption"
     const val PROFILE_EMAIL_SUPPORT = "profile_email_support"
     const val PROFILE_AI_BOT = "profile_ai_bot"
+    const val CHAT_PREVIOUS_CONVERSATIONS = "chat_previous_conversations"
     const val NOTIFICATIONS = "notifications"
 
     const val HOME = "home"
@@ -165,6 +167,8 @@ fun MusclePlayNavigation(
         Routes.PROFILE_COIN_REDEMPTION,
         Routes.PROFILE_EMAIL_SUPPORT,
         Routes.PROFILE_AI_BOT,
+        Routes.CHAT_PREVIOUS_CONVERSATIONS,
+        Routes.DIET_HOME,
         Routes.NOTIFICATIONS,
         Routes.REWARD_HISTORY,
         Routes.GAME_HISTORY,
@@ -187,8 +191,9 @@ fun MusclePlayNavigation(
         }
     }
 
+    val baseRoute = currentRoute?.substringBefore("?")?.substringBefore("/")
     val shouldHideBottomBar =
-        isWorkoutSessionActive || currentRoute in bottomBarHiddenRoutes
+        isWorkoutSessionActive || currentRoute in bottomBarHiddenRoutes || baseRoute in bottomBarHiddenRoutes
 
     val selectedIndex = remember(currentDestination) {
         val activeRoute = tabs.firstOrNull { tab ->
@@ -367,6 +372,7 @@ fun MusclePlayNavigation(
             }
             composable(Routes.WORKOUTS) {
                 WorkoutScreen(
+                    exerciseRepository = appContainer.exerciseRepository,
                     repository = appContainer.workoutRepository,
                     onActiveSessionStateChange = { isActive ->
                         isWorkoutSessionActive = isActive
@@ -461,6 +467,7 @@ fun MusclePlayNavigation(
             }
             composable(Routes.PROFILE_COIN_REDEMPTION) {
                 MpCoinsHubScreen(
+                    walletRepository = appContainer.walletRepository,
                     onBack = {
                         navController.popBackStack()
                     })
@@ -498,14 +505,46 @@ fun MusclePlayNavigation(
                     emailSupportRepository = appContainer.emailSupportRepository,
                     onBack = {
                         navController.popBackStack()
-                    })
+                     })
             }
-            composable(Routes.PROFILE_AI_BOT) {
-                AiBotSupportScreen(onBack = {
-                    navController.popBackStack()
-                }, onNavigateRoute = { route ->
-                    navController.navigate(route)
-                })
+            composable(
+                route = "${Routes.PROFILE_AI_BOT}?conversationId={conversationId}",
+                arguments = listOf(
+                    navArgument("conversationId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    }
+                )
+            ) { backStackEntry ->
+                val conversationId = backStackEntry.destination.route
+                    ?.substringAfter("conversationId=", "")
+                    ?.takeIf { it.isNotBlank() && !it.contains("{") && !it.contains("profile_ai_bot") }
+                AiBotSupportScreen(
+                    conversationId = conversationId,
+                    chatRepository = appContainer.chatRepository,
+                    onBack = {
+                        navController.popBackStack()
+                    },
+                    onNavigateRoute = { route ->
+                        navController.navigate(route)
+                    },
+                    onNavigateToPreviousChats = {
+                        navController.navigate(Routes.CHAT_PREVIOUS_CONVERSATIONS)
+                    }
+                )
+            }
+            composable(Routes.CHAT_PREVIOUS_CONVERSATIONS) {
+                PreviousConversationsScreen(
+                    chatRepository = appContainer.chatRepository,
+                    onBack = {
+                        navController.popBackStack()
+                    },
+                    onSelectConversation = { conversationId ->
+                        navController.popBackStack()
+                        navController.navigate("${Routes.PROFILE_AI_BOT}?conversationId=$conversationId")
+                    }
+                )
             }
             composable(Routes.PROFILE_SETTINGS) {
                 SettingsScreen(

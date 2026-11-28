@@ -1672,7 +1672,7 @@ fun GlassCollapsibleProfileCard(
     userName: String,
     userEmail: String,
     streakDays: Int,
-    mpCoins: Int = 1250,
+    mpCoins: Int = 0,
     userLevel: Int = 1,
     currentXpVal: Long = 0L,
     targetXpVal: Long = 1000L,

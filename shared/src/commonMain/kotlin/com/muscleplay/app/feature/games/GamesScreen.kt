@@ -345,7 +345,7 @@ private fun HeaderSection(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = summary.subTitle ?: "Play & Challenge 🎮",
+                    text = summary.subTitle ?: "Play & Challenge",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White

@@ -284,7 +284,7 @@ fun HelpSupportScreen(
                 item {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = if (!uiState.selectedCategoryKey.isNullOrBlank()) "Category FAQs" else "Frequently Asked Questions",
+                        text = if (!uiState.selectedCategoryKey.isNullOrBlank()) "Category FAQs" else "Popular FAQs",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
