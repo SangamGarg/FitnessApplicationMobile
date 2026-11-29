@@ -57,6 +57,7 @@ kotlin {
             implementation(libs.firebase.messaging)
             implementation(libs.androidx.core.ktx)
             implementation("io.ktor:ktor-client-okhttp:3.1.1")
+            implementation(libs.androidx.exifinterface)
         }
         commonMain.dependencies {
             implementation(libs.firebase.kmp.auth)

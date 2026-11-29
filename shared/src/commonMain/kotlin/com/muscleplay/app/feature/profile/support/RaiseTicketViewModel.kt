@@ -169,7 +169,19 @@ class RaiseTicketViewModel(
 
     fun submitTicket() {
         val state = _uiState.value
-        if (!state.isFormValid || state.isSubmitting) return
+        if (state.isSubmitting) return
+
+        if (!state.isFormValid) {
+            val errorMsg = when {
+                !state.isSubjectValid -> "Subject must be between ${state.validation.subjectMinLength} and ${state.validation.subjectMaxLength} characters."
+                !state.isDescriptionValid -> "Description must be between ${state.validation.messageMinLength} and ${state.validation.messageMaxLength} characters."
+                !state.isCategoryValid -> "Please select an issue category."
+                !state.isAttachmentsValid -> "Please check attachment constraints."
+                else -> "Please fill all required fields correctly."
+            }
+            _uiState.value = state.copy(errorMessage = errorMsg)
+            return
+        }
 
         val repo = ticketRepository
         if (repo == null) {

@@ -286,7 +286,7 @@ fun EmailSupportScreen(
                             Text(
                                 "${uiState.subject.length} / ${uiState.validation.subjectMaxLength}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (uiState.isSubjectValid) Color.White.copy(alpha = 0.5f) else OrangePrimary
+                                color = if (uiState.isSubjectValid || uiState.subject.isEmpty()) Color.White.copy(alpha = 0.5f) else OrangePrimary
                             )
                         }
 
@@ -303,6 +303,7 @@ fun EmailSupportScreen(
                                     color = Color.White.copy(alpha = 0.4f)
                                 )
                             },
+                            isError = uiState.subject.isNotEmpty() && !uiState.isSubjectValid,
                             trailingIcon = {
                                 if (uiState.subject.isNotEmpty()) {
                                     IconButton(onClick = { viewModel.updateSubject("") }) {
@@ -319,6 +320,16 @@ fun EmailSupportScreen(
                             singleLine = true,
                             colors = inputColors()
                         )
+
+                        if (uiState.subject.isNotEmpty() && !uiState.isSubjectValid) {
+                            Text(
+                                text = "Subject must be at least ${uiState.validation.subjectMinLength} characters.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OrangePrimary,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                            )
+                        }
                     }
                 }
 
@@ -338,7 +349,7 @@ fun EmailSupportScreen(
                             Text(
                                 "${uiState.messageBody.length} / ${uiState.validation.messageMaxLength}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (uiState.isMessageValid) Color.White.copy(alpha = 0.5f) else OrangePrimary
+                                color = if (uiState.isMessageValid || uiState.messageBody.isEmpty()) Color.White.copy(alpha = 0.5f) else OrangePrimary
                             )
                         }
 
@@ -355,12 +366,23 @@ fun EmailSupportScreen(
                                     color = Color.White.copy(alpha = 0.4f)
                                 )
                             },
+                            isError = uiState.messageBody.isNotEmpty() && !uiState.isMessageValid,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(160.dp),
                             shape = RoundedCornerShape(18.dp),
                             colors = inputColors()
                         )
+
+                        if (uiState.messageBody.isNotEmpty() && !uiState.isMessageValid) {
+                            Text(
+                                text = "Message must be at least ${uiState.validation.messageMinLength} characters.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OrangePrimary,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                            )
+                        }
                     }
                 }
 
@@ -678,8 +700,12 @@ private fun DiagnosticRow(label: String, value: String) {
 private fun inputColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = Color.White,
     unfocusedTextColor = Color.White,
+    errorTextColor = Color.White,
     focusedBorderColor = OrangePrimary,
-    unfocusedBorderColor = Color.White.copy(alpha = 0.2f)
+    unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
+    errorBorderColor = OrangePrimary,
+    errorCursorColor = Color.White,
+    errorTrailingIconColor = Color.White.copy(alpha = 0.5f)
 )
 
 @Composable

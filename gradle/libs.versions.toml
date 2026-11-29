@@ -24,6 +24,7 @@ googleServices = "4.5.0"
 firebaseBom = "35.1.0"
 firebaseKmp = "2.7.0"
 ktor = "3.1.1"
+androidx-exifinterface = "1.4.2"
 
 [libraries]
 firebase-auth = { module = "com.google.firebase:firebase-auth" }
@@ -68,7 +69,7 @@ ktor-client-logging = { module = "io.ktor:ktor-client-logging", version.ref = "k
 ktor-client-auth = { module = "io.ktor:ktor-client-auth", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
-
+androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "androidx-exifinterface" }
 
 [plugins]
 sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }

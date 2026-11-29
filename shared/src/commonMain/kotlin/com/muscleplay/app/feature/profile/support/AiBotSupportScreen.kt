@@ -855,6 +855,10 @@ private fun ShimmerChatMessage() {
 private fun inputColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = Color.White,
     unfocusedTextColor = Color.White,
+    errorTextColor = Color.White,
     focusedBorderColor = OrangePrimary,
-    unfocusedBorderColor = Color.White.copy(alpha = 0.2f)
+    unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
+    errorBorderColor = OrangePrimary,
+    errorCursorColor = Color.White,
+    errorTrailingIconColor = Color.White.copy(alpha = 0.5f)
 )

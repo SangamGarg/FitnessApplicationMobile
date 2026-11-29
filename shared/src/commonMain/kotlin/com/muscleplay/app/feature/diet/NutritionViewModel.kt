@@ -63,7 +63,12 @@ class NutritionViewModel(
             return
         }
 
-        val repo = repository ?: return
+        val repo = repository ?: run {
+            _uiState.value = _uiState.value.copy(
+                homeSummaryState = NutritionHomeUiState.Error("Nutrition repository is unavailable.")
+            )
+            return
+        }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 homeSummaryState = NutritionHomeUiState.Loading,
@@ -77,14 +82,16 @@ class NutritionViewModel(
                 }
 
                 is NetworkResult.Error -> {
+                    val msg = result.message.takeIf { it.isNotBlank() && !it.contains("http", ignoreCase = true) }
+                        ?: "Unable to load nutrition summary. Please try again."
                     _uiState.value = _uiState.value.copy(
-                        homeSummaryState = NutritionHomeUiState.Error("Unable to load nutrition summary. Please try again.")
+                        homeSummaryState = NutritionHomeUiState.Error(msg)
                     )
                 }
 
                 is NetworkResult.Exception -> {
                     _uiState.value = _uiState.value.copy(
-                        homeSummaryState = NutritionHomeUiState.Error("Unable to load nutrition summary. Please try again.")
+                        homeSummaryState = NutritionHomeUiState.Error("Unable to connect to server. Please check your connection and try again.")
                     )
                 }
             }
@@ -96,7 +103,12 @@ class NutritionViewModel(
         dietaryPreference: String = _uiState.value.selectedDietaryPreference,
         forceRefresh: Boolean = false,
     ) {
-        val repo = repository ?: return
+        val repo = repository ?: run {
+            _uiState.value = _uiState.value.copy(
+                recipesState = RecipesUiState.Error("Recipes repository is unavailable.")
+            )
+            return
+        }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 recipesState = RecipesUiState.Loading,
@@ -111,14 +123,16 @@ class NutritionViewModel(
                 }
 
                 is NetworkResult.Error -> {
+                    val msg = result.message.takeIf { it.isNotBlank() && !it.contains("http", ignoreCase = true) }
+                        ?: "Unable to load recipes. Please try again."
                     _uiState.value = _uiState.value.copy(
-                        recipesState = RecipesUiState.Error("Unable to load recipes. Please try again.")
+                        recipesState = RecipesUiState.Error(msg)
                     )
                 }
 
                 is NetworkResult.Exception -> {
                     _uiState.value = _uiState.value.copy(
-                        recipesState = RecipesUiState.Error("Unable to load recipes. Please try again.")
+                        recipesState = RecipesUiState.Error("Unable to connect to server. Please check your connection and try again.")
                     )
                 }
             }

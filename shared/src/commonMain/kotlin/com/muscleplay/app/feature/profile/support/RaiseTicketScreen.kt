@@ -246,7 +246,7 @@ fun RaiseTicketScreen(
                             Text(
                                 "${uiState.subject.length} / ${uiState.validation.subjectMaxLength}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (uiState.isSubjectValid) Color.White.copy(alpha = 0.5f) else OrangePrimary
+                                color = if (uiState.isSubjectValid || uiState.subject.isEmpty()) Color.White.copy(alpha = 0.5f) else OrangePrimary
                             )
                         }
 
@@ -254,6 +254,7 @@ fun RaiseTicketScreen(
                             value = uiState.subject,
                             onValueChange = { viewModel.updateSubject(it) },
                             placeholder = { Text("Short title for your support request...", color = Color.White.copy(alpha = 0.4f)) },
+                            isError = uiState.subject.isNotEmpty() && !uiState.isSubjectValid,
                             trailingIcon = {
                                 if (uiState.subject.isNotEmpty()) {
                                     IconButton(onClick = { viewModel.updateSubject("") }) {
@@ -266,6 +267,16 @@ fun RaiseTicketScreen(
                             singleLine = true,
                             colors = inputColors()
                         )
+
+                        if (uiState.subject.isNotEmpty() && !uiState.isSubjectValid) {
+                            Text(
+                                text = "Subject must be at least ${uiState.validation.subjectMinLength} characters.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OrangePrimary,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                            )
+                        }
                     }
                 }
 
@@ -280,7 +291,7 @@ fun RaiseTicketScreen(
                             Text(
                                 "${uiState.description.length} / ${uiState.validation.messageMaxLength}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (uiState.isDescriptionValid) Color.White.copy(alpha = 0.5f) else OrangePrimary
+                                color = if (uiState.isDescriptionValid || uiState.description.isEmpty()) Color.White.copy(alpha = 0.5f) else OrangePrimary
                             )
                         }
 
@@ -288,12 +299,23 @@ fun RaiseTicketScreen(
                             value = uiState.description,
                             onValueChange = { viewModel.updateDescription(it) },
                             placeholder = { Text("Provide details, steps to reproduce, or relevant info...", color = Color.White.copy(alpha = 0.4f)) },
+                            isError = uiState.description.isNotEmpty() && !uiState.isDescriptionValid,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(160.dp),
                             shape = RoundedCornerShape(18.dp),
                             colors = inputColors()
                         )
+
+                        if (uiState.description.isNotEmpty() && !uiState.isDescriptionValid) {
+                            Text(
+                                text = "Description must be at least ${uiState.validation.messageMinLength} characters.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OrangePrimary,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                            )
+                        }
                     }
                 }
 
@@ -457,7 +479,7 @@ fun RaiseTicketScreen(
                         Icon(Icons.Default.CheckCircle, contentDescription = "Success", tint = Color(0xFF4CAF50), modifier = Modifier.size(36.dp))
                     }
                 },
-                title = { Text("Ticket Submitted! 📩", fontWeight = FontWeight.Bold, color = Color.White) },
+                title = { Text("Ticket Submitted!", fontWeight = FontWeight.Bold, color = Color.White) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Your ticket reference ${uiState.createdTicketNumber} has been created.", fontWeight = FontWeight.Bold, color = OrangeSecondary)
@@ -472,7 +494,7 @@ fun RaiseTicketScreen(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)
                     ) {
-                        Text("View My Tickets 🎟️", fontWeight = FontWeight.Bold)
+                        Text("View My Tickets", fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
@@ -547,8 +569,12 @@ private fun DiagnosticRow(label: String, value: String) {
 private fun inputColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = Color.White,
     unfocusedTextColor = Color.White,
+    errorTextColor = Color.White,
     focusedBorderColor = OrangePrimary,
-    unfocusedBorderColor = Color.White.copy(alpha = 0.2f)
+    unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
+    errorBorderColor = OrangePrimary,
+    errorCursorColor = Color.White,
+    errorTrailingIconColor = Color.White.copy(alpha = 0.5f)
 )
 
 @Composable

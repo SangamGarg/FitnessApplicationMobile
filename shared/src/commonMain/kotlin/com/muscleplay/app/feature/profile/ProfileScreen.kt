@@ -1632,6 +1632,7 @@ private fun SocialHandleRowItem(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -1663,12 +1664,22 @@ private fun SocialHandleRowItem(
                 }
             }
 
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                contentDescription = "Open Link",
-                tint = Color.White.copy(alpha = 0.5f),
-                modifier = Modifier.size(18.dp)
-            )
+            // Right Side Middle Go-To Link Icon
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(OrangePrimary.copy(alpha = 0.15f))
+                    .border(1.dp, OrangePrimary.copy(alpha = 0.35f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                    contentDescription = "Go to ${item.name}",
+                    tint = OrangePrimary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
     }
 }

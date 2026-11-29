@@ -2,6 +2,8 @@
 
 package com.muscleplay.app.feature.diet
 
+import com.muscleplay.app.feature.diet.model.*
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -298,9 +300,18 @@ actual fun IngredientScannerScreen(
                 onDismiss = { detectedIngredients = null },
                 onGenerateRecipes = { verifiedList ->
                     detectedIngredients = null
-                    generatedRecipes = sampleRecipes.filter { recipe ->
-                        recipe.ingredients.any { ing -> verifiedList.any { v -> ing.contains(v, ignoreCase = true) } }
-                    }.ifEmpty { sampleRecipes.take(2) }
+                    generatedRecipes = verifiedList.mapIndexed { idx, ing ->
+                        Recipe(
+                            id = "ai_rec_$idx",
+                            title = "AI Chef $ing Special",
+                            prepTimeMinutes = 15,
+                            difficulty = "Easy",
+                            macros = MacroInfo(420 + idx * 30, 32 + idx * 4, 38, 12),
+                            dietType = DietaryPreference.ALL,
+                            ingredients = verifiedList,
+                            instructions = listOf("Prepare ${verifiedList.joinToString(", ")}.", "Cook on medium heat for 15 minutes.", "Serve warm.")
+                        )
+                    }
                     snackbarMessage = "Generated ${generatedRecipes?.size} AI Chef recipes!"
                 }
             )

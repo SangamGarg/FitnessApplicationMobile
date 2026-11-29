@@ -1,11 +1,27 @@
 package com.muscleplay.app.feature.diet
 
-import androidx.compose.animation.core.*
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -13,9 +29,35 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,81 +69,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muscleplay.app.core.network.dto.DailyNutritionHomeSummaryResponse
-import com.muscleplay.app.feature.diet.data.InMemoryMealDao
-import com.muscleplay.app.feature.diet.data.LoggedMealTotals
+import com.muscleplay.app.core.network.dto.MealEntryResponse
 import com.muscleplay.app.feature.diet.data.MealDao
-import com.muscleplay.app.feature.diet.model.*
+import com.muscleplay.app.feature.diet.model.DietaryPreference
+import com.muscleplay.app.feature.diet.model.FitnessGoal
+import com.muscleplay.app.feature.diet.model.MacroInfo
+import com.muscleplay.app.feature.diet.model.Recipe
 
 private val OrangePrimary = Color(0xFFFF5722)
 private val OrangeSecondary = Color(0xFFFF9800)
 private val OrangeGlow = Color(0xFFFF3D00)
 private val DarkBackground = Color(0xFF0F0F17)
 
-val sampleRecipes = listOf(
-    Recipe(
-        id = "r1",
-        title = "High-Protein Scrambled Eggs & Avocado",
-        prepTimeMinutes = 12,
-        difficulty = "Easy",
-        macros = MacroInfo(380, 26, 12, 22),
-        dietType = DietaryPreference.EGGETARIAN,
-        ingredients = listOf("3 Whole Eggs", "1/2 Avocado", "1/4 Cup Spinach", "1 Toast Slice", "Olive Oil"),
-        instructions = listOf(
-            "Whisk eggs with a splash of milk and pinch of salt.",
-            "Heat olive oil in a non-stick pan over medium heat.",
-            "Sauté spinach until wilted, then add whisked eggs.",
-            "Serve warm alongside sliced avocado on whole wheat toast."
-        )
-    ),
-    Recipe(
-        id = "r2",
-        title = "Grilled Chicken Quinoa Muscle Bowl",
-        prepTimeMinutes = 20,
-        difficulty = "Medium",
-        macros = MacroInfo(560, 48, 52, 14),
-        dietType = DietaryPreference.NON_VEG,
-        ingredients = listOf("200g Chicken Breast", "1 Cup Quinoa", "Cucumber", "Cherry Tomatoes", "Lemon Dressing"),
-        instructions = listOf(
-            "Season chicken breast with paprika, garlic powder, and black pepper.",
-            "Grill chicken on medium heat for 6-8 minutes per side.",
-            "Assemble cooked quinoa, sliced chicken, cucumber, and tomatoes in a bowl.",
-            "Drizzle with fresh lemon juice and olive oil."
-        )
-    ),
-    Recipe(
-        id = "r3",
-        title = "Greek Yogurt & Berry Protein Parfait",
-        prepTimeMinutes = 8,
-        difficulty = "Easy",
-        macros = MacroInfo(320, 30, 36, 6),
-        dietType = DietaryPreference.VEG,
-        ingredients = listOf("1.5 Cups Greek Yogurt", "Mixed Berries", "1 Scoop Whey Protein", "1 tbsp Honey", "Almonds"),
-        instructions = listOf(
-            "Mix whey protein powder smoothly into Greek yogurt.",
-            "Layer yogurt mixture with fresh berries in a glass bowl.",
-            "Top with sliced almonds and honey."
-        )
-    ),
-    Recipe(
-        id = "r4",
-        title = "Tofu & Broccoli High-Fiber Stir-Fry",
-        prepTimeMinutes = 15,
-        difficulty = "Easy",
-        macros = MacroInfo(410, 28, 40, 16),
-        dietType = DietaryPreference.VEGAN,
-        ingredients = listOf("200g Firm Tofu", "Broccoli Florets", "Soy Sauce", "Sesame Seeds", "Garlic & Ginger"),
-        instructions = listOf(
-            "Cube tofu and sear in sesame oil until golden brown.",
-            "Sauté broccoli with minced garlic and ginger.",
-            "Toss tofu and broccoli together with low-sodium soy sauce."
-        )
-    )
-)
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DietHomeScreen(
     nutritionRepository: com.muscleplay.app.feature.diet.data.NutritionRepository? = null,
-    mealDao: MealDao = remember { InMemoryMealDao() },
+    mealDao: MealDao? = null,
     onNavigateToScanner: () -> Unit = {},
     onBack: () -> Unit = {}
 ) {
@@ -112,9 +96,6 @@ fun DietHomeScreen(
     var selectedGoal by remember { mutableStateOf(FitnessGoal.MUSCLE_GAIN) }
     var selectedRecipeForDetail by remember { mutableStateOf<Recipe?>(null) }
     var snackbarMessage by remember { mutableStateOf<String?>(null) }
-
-    val loggedMeals by mealDao.getLoggedMealsFlow().collectAsState()
-    val totals = remember(loggedMeals) { mealDao.getDailyTotals() }
 
     val filteredRecipes = remember(uiState.recipesState, selectedDietaryPref) {
         val successState = uiState.recipesState as? RecipesUiState.Success
@@ -385,22 +366,80 @@ fun DietHomeScreen(
                 // Recommended Recipes Title
                 item {
                     Text(
-                        text = "Smart Recipes for ${selectedGoal.label}",
-                        style = MaterialTheme.typography.titleLarge,
+                        text = "Recipes for ${selectedGoal.label}",
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                 }
 
-                // Recipe Cards List
-                items(filteredRecipes) { recipe ->
-                    GlassRecipeCard(
-                        recipe = recipe,
-                        onClick = { selectedRecipeForDetail = recipe }
-                    )
+                // Recipe Cards List (from API with Shimmer Loading State)
+                when (val recipesState = uiState.recipesState) {
+                    is RecipesUiState.Loading -> {
+                        items(3) {
+                            ShimmerRecipeCard()
+                        }
+                    }
+
+                    is RecipesUiState.Success -> {
+                        if (filteredRecipes.isNotEmpty()) {
+                            items(filteredRecipes) { recipe ->
+                                GlassRecipeCard(
+                                    recipe = recipe,
+                                    onClick = { selectedRecipeForDetail = recipe }
+                                )
+                            }
+                        } else {
+                            item {
+                                Text(
+                                    text = "No recipes found for the selected filter.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White.copy(alpha = 0.6f),
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    is RecipesUiState.Error -> {
+                        item {
+                            Surface(
+                                color = OrangePrimary.copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(16.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, OrangePrimary.copy(alpha = 0.4f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = recipesState.message,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    OutlinedButton(
+                                        onClick = { viewModel.loadRecipes(forceRefresh = true) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, OrangePrimary),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = OrangePrimary)
+                                    ) {
+                                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Retry", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
-                // Today's Logged Meals
+                // Today's Logged Meals (from API)
+                val summarySuccess = (uiState.homeSummaryState as? NutritionHomeUiState.Success)?.summary
+                val apiMeals = summarySuccess?.meals ?: emptyList()
+
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
@@ -415,15 +454,24 @@ fun DietHomeScreen(
                                 color = Color.White
                             )
                             Text(
-                                text = "${loggedMeals.size} Logged",
+                                text = "${apiMeals.size} Logged",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = OrangeSecondary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
 
-                        loggedMeals.forEach { meal ->
-                            GlassLoggedMealRow(meal = meal)
+                        if (apiMeals.isNotEmpty()) {
+                            apiMeals.forEach { meal ->
+                                GlassApiMealRow(meal = meal)
+                            }
+                        } else {
+                            Text(
+                                text = "No meals logged for today yet.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.White.copy(alpha = 0.6f),
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
                         }
                     }
                 }
@@ -436,91 +484,10 @@ fun DietHomeScreen(
                     onDismiss = { selectedRecipeForDetail = null },
                     onLogMeal = { loggedRecipe ->
                         viewModel.logRecipeAsMeal(loggedRecipe.id)
-                        val newMeal = LoggedMealEntity(
-                            id = "meal_logged_${loggedMeals.size + 1}",
-                            name = loggedRecipe.title,
-                            calories = loggedRecipe.macros.calories,
-                            proteinGrams = loggedRecipe.macros.proteinGrams,
-                            carbsGrams = loggedRecipe.macros.carbsGrams,
-                            fatsGrams = loggedRecipe.macros.fatsGrams,
-                            timestampIso = "Today",
-                            syncStatus = SyncStatus.PENDING_UPLOAD
-                        )
-                        mealDao.insertMeal(newMeal)
+                        selectedRecipeForDetail = null
                     }
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun GlassDailyMacroTrackerCard(totals: LoggedMealTotals) {
-    GlassContainer(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "DAILY MACRO TARGETS",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = OrangePrimary,
-                        letterSpacing = 1.2.sp
-                    )
-                    Text(
-                        text = "${totals.totalCalories} / ${totals.targetCalories} kcal",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White
-                    )
-                }
-
-                Surface(
-                    color = OrangePrimary.copy(alpha = 0.2f),
-                    shape = CircleShape
-                ) {
-                    Text(
-                        text = "${(totals.totalCalories * 100 / totals.targetCalories)}%",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = OrangeSecondary,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-            }
-
-            // Linear Macro Progress Bars
-            MacroProgressBar(
-                label = "Protein",
-                current = totals.totalProtein,
-                target = totals.targetProtein,
-                unit = "g",
-                color = OrangePrimary
-            )
-            MacroProgressBar(
-                label = "Carbs",
-                current = totals.totalCarbs,
-                target = totals.targetCarbs,
-                unit = "g",
-                color = OrangeSecondary
-            )
-            MacroProgressBar(
-                label = "Fats",
-                current = totals.totalFats,
-                target = totals.targetFats,
-                unit = "g",
-                color = Color(0xFFFFB74D)
-            )
         }
     }
 }
@@ -673,6 +640,73 @@ private fun ShimmerDailyMacroCard() {
 }
 
 @Composable
+private fun ShimmerRecipeCard() {
+    val infiniteTransition = rememberInfiniteTransition(label = "shimmerRecipe")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 0.2f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(800, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "alphaRecipe"
+    )
+
+    GlassContainer(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(80.dp)
+                        .height(20.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White.copy(alpha = alpha))
+                )
+                Box(
+                    modifier = Modifier
+                        .width(100.dp)
+                        .height(16.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color.White.copy(alpha = alpha))
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.7f)
+                    .height(22.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.White.copy(alpha = alpha))
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                repeat(4) {
+                    Box(
+                        modifier = Modifier
+                            .width(50.dp)
+                            .height(16.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color.White.copy(alpha = alpha))
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun MacroProgressBar(
     label: String,
     current: Int,
@@ -680,7 +714,7 @@ private fun MacroProgressBar(
     unit: String,
     color: Color
 ) {
-    val progress = (current.toFloat() / target.toFloat()).coerceIn(0f, 1f)
+    val progress = if (target > 0) (current.toFloat() / target.toFloat()).coerceIn(0f, 1f) else 0f
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
@@ -820,7 +854,7 @@ private fun GlassRecipeCard(recipe: Recipe, onClick: () -> Unit) {
 }
 
 @Composable
-private fun GlassLoggedMealRow(meal: LoggedMealEntity) {
+private fun GlassApiMealRow(meal: MealEntryResponse) {
     GlassContainer(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp)
@@ -852,40 +886,27 @@ private fun GlassLoggedMealRow(meal: LoggedMealEntity) {
 
                 Column {
                     Text(
-                        text = meal.name,
+                        text = meal.foodName ?: meal.notes ?: "Logged Meal",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
+                    val cal = meal.calories?.toInt() ?: 0
+                    val protein = meal.protein?.toInt() ?: 0
                     Text(
-                        text = "${meal.calories} kcal • ${meal.proteinGrams}g P",
+                        text = "$cal kcal • ${protein}g Protein${meal.mealType?.let { " • $it" } ?: ""}",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.6f)
                     )
                 }
             }
 
-            // Sync Status Non-blocking Icon Indicator
-            when (meal.syncStatus) {
-                SyncStatus.SYNCED -> Icon(
-                    imageVector = Icons.Default.CheckCircle,
-                    contentDescription = "Synced",
-                    tint = Color(0xFF4CAF50),
-                    modifier = Modifier.size(20.dp)
-                )
-                SyncStatus.PENDING_UPLOAD -> Icon(
-                    imageVector = Icons.Default.CloudSync,
-                    contentDescription = "Pending Upload",
-                    tint = OrangeSecondary,
-                    modifier = Modifier.size(20.dp)
-                )
-                SyncStatus.FAILED -> Icon(
-                    imageVector = Icons.Default.SyncProblem,
-                    contentDescription = "Sync Failed",
-                    tint = Color(0xFFFF5252),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+            Icon(
+                imageVector = Icons.Default.CheckCircle,
+                contentDescription = "Logged",
+                tint = Color(0xFF4CAF50),
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }

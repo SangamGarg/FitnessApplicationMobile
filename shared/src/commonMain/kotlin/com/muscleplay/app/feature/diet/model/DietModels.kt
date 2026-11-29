@@ -2,17 +2,17 @@ package com.muscleplay.app.feature.diet.model
 
 enum class DietaryPreference(val label: String) {
     ALL("All"),
-    VEG("Veg 🌿"),
-    NON_VEG("Non-Veg 🍗"),
-    VEGAN("Vegan 🌱"),
-    EGGETARIAN("Eggetarian 🥚")
+    VEG("Veg"),
+    NON_VEG("Non-Veg"),
+    VEGAN("Vegan"),
+    EGGETARIAN("Eggetarian")
 }
 
 enum class FitnessGoal(val label: String) {
-    MUSCLE_GAIN("Muscle Gain 💪"),
-    WEIGHT_LOSS("Weight Loss 🔥"),
-    MAINTENANCE("Maintenance ⚖️"),
-    CLEAN_BULKING("Clean Bulking 🏋️")
+    MUSCLE_GAIN("Muscle Gain"),
+    WEIGHT_LOSS("Weight Loss"),
+    MAINTENANCE("Maintenance"),
+    CLEAN_BULKING("Clean Bulking")
 }
 
 enum class SyncStatus {

@@ -361,6 +361,7 @@ fun MusclePlayNavigation(
             }
             composable(Routes.DIET_HOME) {
                 DietHomeScreen(
+                    nutritionRepository = appContainer.nutritionRepository,
                     mealDao = appContainer.mealDao,
                     onNavigateToScanner = { navController.navigate(Routes.INGREDIENT_SCANNER) },
                     onBack = { navController.popBackStack() })

@@ -665,7 +665,7 @@ private fun FiveInOneCalculatorSection() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "5-in-1 Fitness Calculator ⚙️",
+                text = "5-in-1 Fitness Calculator",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
