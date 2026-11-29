@@ -9,17 +9,40 @@ private val jsonConfig = Json {
     coerceInputValues = true
 }
 
+typealias DailyNutritionSummaryResponse = DailyNutritionHomeSummaryResponse
+
 @Serializable
 data class DashboardResponseDto(
-    val user: UserSummary? = null,
-    val activity: ActivitySummaryResponseDto? = null,
-    val nutrition: DailyNutritionSummaryResponse? = null,
-    val workoutAnalytics: WorkoutAnalyticsOverviewResponse? = null,
+    val welcomeMessage: String? = null,
+    val subtitle: String? = null,
+    val imageUrl: String? = null,
     val wallet: WalletSummary? = null,
     val notifications: NotificationSummary? = null,
+    val banners: List<AppBannerResponse> = emptyList(),
+    val user: UserSummary? = null,
+    val activity: ActivitySummaryResponseDto? = null,
+    val nutrition: DailyNutritionHomeSummaryResponse? = null,
+    val workoutAnalytics: WorkoutAnalyticsOverviewResponse? = null,
     val recommendedWorkout: WorkoutRecommendation? = null,
+    val gamification: GamificationSummary? = null,
+    val achievements: AchievementSummary? = null,
+    val challenges: ChallengeSummary? = null,
     val generatedAt: String? = null,
 ) {
+    @Serializable
+    data class AppBannerResponse(
+        val id: Long? = null,
+        val bannerKey: String? = null,
+        val title: String? = null,
+        val subTitle: String? = null,
+        val description: String? = null,
+        val imageUrl: String? = null,
+        val mobileImageUrl: String? = null,
+        val actionLabel: String? = null,
+        val actionType: String? = null,
+        val actionValue: String? = null,
+    )
+
     @Serializable
     data class UserSummary(
         val userId: String? = null,
@@ -56,7 +79,52 @@ data class DashboardResponseDto(
         val estimatedSessionMinutes: Int? = null,
         val daysPerWeek: Int = 0,
     )
+
+    @Serializable
+    data class GamificationSummary(
+        val totalXp: Long = 0L,
+        val level: Int = 1,
+        val coins: Long = 0L,
+        val currentStreak: Int = 0,
+        val longestStreak: Int = 0,
+        val lastActiveDate: String? = null,
+        val xpToNextLevel: Long = 0L,
+    )
+
+    @Serializable
+    data class AchievementSummary(
+        val unlockedCount: Int = 0,
+        val totalCount: Int = 0,
+        val recentUnlocked: List<AchievementItemDto> = emptyList(),
+    )
+
+    @Serializable
+    data class ChallengeSummary(
+        val activeCount: Int = 0,
+        val challenges: List<ChallengeItemDto> = emptyList(),
+    )
 }
+
+@Serializable
+data class AchievementItemDto(
+    val id: Long? = null,
+    val achievementKey: String? = null,
+    val title: String? = null,
+    val description: String? = null,
+    val iconUrl: String? = null,
+    val unlockedAt: String? = null,
+)
+
+@Serializable
+data class ChallengeItemDto(
+    val id: Long? = null,
+    val challengeKey: String? = null,
+    val title: String? = null,
+    val description: String? = null,
+    val rewardCoins: Long = 0L,
+    val completed: Boolean = false,
+    val progressPercent: Int = 0,
+)
 
 @Serializable
 data class WorkoutAnalyticsOverviewResponse(
@@ -69,56 +137,6 @@ data class WorkoutAnalyticsOverviewResponse(
     val totalReps: Long = 0L,
     val totalVolumeKg: Double? = null,
     val activeDays: Long = 0L,
-)
-
-@Serializable
-data class DailyNutritionSummaryResponse(
-    val date: String? = null,
-    val target: NutritionGoalResponse? = null,
-    val consumed: NutrientTotals? = null,
-    val remaining: NutrientTotals? = null,
-    val calorieProgressPercent: Double? = null,
-    val meals: List<MealEntryResponse> = emptyList(),
-) {
-    @Serializable
-    data class NutrientTotals(
-        val calories: Double? = null,
-        val protein: Double? = null,
-        val carbohydrates: Double? = null,
-        val fat: Double? = null,
-        val fiber: Double? = null,
-        val sugar: Double? = null,
-    )
-}
-
-@Serializable
-data class NutritionGoalResponse(
-    val dailyCalories: Double? = null,
-    val dailyProtein: Double? = null,
-    val dailyCarbohydrates: Double? = null,
-    val dailyFat: Double? = null,
-)
-
-@Serializable
-data class MealEntryResponse(
-    val id: String? = null,
-    val foodId: String? = null,
-    val foodName: String? = null,
-    val mealType: String? = null,
-    val mealDate: String? = null,
-    val quantityGrams: Double? = null,
-    val quantityUnit: String? = null,
-    val calories: Double? = null,
-    val protein: Double? = null,
-    val carbohydrates: Double? = null,
-    val fat: Double? = null,
-    val fiber: Double? = null,
-    val sugar: Double? = null,
-    val notes: String? = null,
-    val createdAt: String? = null,
-    val clientMealId: String? = null,
-    val photoUrl: String? = null,
-    val syncStatus: String? = null,
 )
 
 @Serializable

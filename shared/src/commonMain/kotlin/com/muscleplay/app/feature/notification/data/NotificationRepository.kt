@@ -1,4 +1,4 @@
-package com.muscleplay.app.core.network.notification
+package com.muscleplay.app.feature.notification.data
 
 import com.muscleplay.app.core.network.ApiClient
 import com.muscleplay.app.core.network.NetworkResult
@@ -75,28 +75,26 @@ class NotificationRepository(
         }
     }
 
-    suspend fun fetchNotificationHistory(page: Int = 0, size: Int = 20): NetworkResult<List<NotificationItemDto>> {
+    suspend fun fetchNotificationHistory(
+        page: Int = 0,
+        size: Int = 20,
+        unreadOnly: Boolean = false,
+    ): NetworkResult<List<NotificationItemDto>> {
         val accessToken = tokenStorageManager.accessToken ?: return NetworkResult.Error(401, "Unauthenticated")
-        return when (val res = apiClient.fetchNotificationHistory(accessToken, page, size)) {
+        return when (val res = apiClient.fetchNotificationHistory(accessToken, page, size, unreadOnly)) {
             is NetworkResult.Success -> {
                 val list = if (page == 0) res.data.content else _notificationsFlow.value + res.data.content
-                _notificationsFlow.value = if (list.isEmpty()) mockSampleNotifications() else list
-                _unreadCountFlow.value = res.data.unreadCount
-                NetworkResult.Success(_notificationsFlow.value)
+                _notificationsFlow.value = list
+                if (res.data.unreadCount > 0) {
+                    _unreadCountFlow.value = res.data.unreadCount
+                }
+                NetworkResult.Success(list)
             }
             is NetworkResult.Error -> {
-                if (_notificationsFlow.value.isEmpty()) {
-                    _notificationsFlow.value = mockSampleNotifications()
-                    _unreadCountFlow.value = 2
-                }
-                NetworkResult.Success(_notificationsFlow.value)
+                NetworkResult.Error(res.statusCode, res.message)
             }
             is NetworkResult.Exception -> {
-                if (_notificationsFlow.value.isEmpty()) {
-                    _notificationsFlow.value = mockSampleNotifications()
-                    _unreadCountFlow.value = 2
-                }
-                NetworkResult.Success(_notificationsFlow.value)
+                NetworkResult.Exception(res.throwable)
             }
         }
     }
@@ -128,37 +126,5 @@ class NotificationRepository(
     fun clearAccountCache() {
         _notificationsFlow.value = emptyList()
         _unreadCountFlow.value = 0
-    }
-
-    private fun mockSampleNotifications(): List<NotificationItemDto> {
-        return listOf(
-            NotificationItemDto(
-                id = "n1",
-                title = "14-Day Streak Bonus! 🔥",
-                body = "Congratulations! You earned 100 MP Coins for keeping your daily workout streak alive.",
-                category = "ACHIEVEMENT_UNLOCKED",
-                timestamp = "10 mins ago",
-                read = false,
-                targetRoute = "profile_coin_redemption"
-            ),
-            NotificationItemDto(
-                id = "n2",
-                title = "Evening Cardio & Squat Session 🏋️",
-                body = "Your daily workout reminder: Push-ups & Squat Challenge awaits in Fitness Games!",
-                category = "WORKOUT_REMINDER",
-                timestamp = "2 hours ago",
-                read = false,
-                targetRoute = "workouts"
-            ),
-            NotificationItemDto(
-                id = "n3",
-                title = "Support Ticket Resolved 💬",
-                body = "Your raised ticket regarding MP Coin redemption has been answered by Coach AI.",
-                category = "SUPPORT_REPLY",
-                timestamp = "Yesterday",
-                read = true,
-                targetRoute = "profile_my_tickets"
-            )
-        )
     }
 }

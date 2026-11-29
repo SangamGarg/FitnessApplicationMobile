@@ -62,16 +62,21 @@ class DashboardViewModel(
                 }
 
                 is NetworkResult.Error -> {
+                    val userMsg = when {
+                        result.statusCode >= 500 -> "Server is temporarily unavailable. Please try again later."
+                        result.statusCode == 401 || result.statusCode == 403 -> "Session expired. Please sign in again."
+                        else -> "Unable to load dashboard data. Please try again."
+                    }
                     _uiState.value = DashboardUiState.Error(
-                        result.statusCode, "Please Try Again"
-                        //     result.message
+                        result.statusCode,
+                        userMsg
                     )
                 }
 
                 is NetworkResult.Exception -> {
                     _uiState.value = DashboardUiState.Error(
                         -1,
-                        result.throwable.message ?: "An unexpected network error occurred."
+                        "Connection timed out. Please check your internet connection and try again."
                     )
                 }
             }

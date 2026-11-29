@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.muscleplay.app.feature.notification.data.NotificationRepository
 import kotlinx.coroutines.launch
 
 private val OrangePrimary = Color(0xFFFF5722)
@@ -28,7 +29,7 @@ private val DarkBackground = Color(0xFF0F0F17)
 
 @Composable
 fun SettingsScreen(
-    notificationRepository: com.muscleplay.app.core.network.notification.NotificationRepository? = null,
+    notificationRepository: NotificationRepository? = null,
     onBack: () -> Unit,
 ) {
     var darkModeEnabled by remember { mutableStateOf(true) }

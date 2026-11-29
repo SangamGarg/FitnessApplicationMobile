@@ -145,13 +145,17 @@ fun ExerciseCatalogueScreen(
             .fillMaxSize()
             .background(DarkBackground)
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding = PaddingValues(top = 20.dp, bottom = 90.dp)
-        ) {
+        Scaffold(
+            containerColor = Color.Transparent
+        ) { innerPadding ->
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(top = 16.dp, bottom = 90.dp)
+            ) {
             // 1. Styled Header Section
             item {
                 when (val homeState = uiState.homeState) {
@@ -589,6 +593,7 @@ fun ExerciseCatalogueScreen(
             }
         }
     }
+}
 }
 
 @Composable

@@ -8,8 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +42,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -60,6 +59,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,13 +71,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muscleplay.app.core.network.dto.NotificationItemDto
-import com.muscleplay.app.core.network.notification.NotificationRepository
+import com.muscleplay.app.feature.notification.data.NotificationRepository
 import kotlinx.coroutines.launch
 
 private val OrangePrimary = Color(0xFFFF5722)
 private val OrangeSecondary = Color(0xFFFF9800)
 private val OrangeGlow = Color(0xFFFF3D00)
 private val DarkBackground = Color(0xFF0F0F17)
+
+enum class NotificationTab(val label: String, val unreadOnly: Boolean) {
+    UNREAD("Unread", true),
+    ALL("All", false)
+}
+
+sealed interface NotificationUiState {
+    data object Loading : NotificationUiState
+    data class Success(val items: List<NotificationItemDto>) : NotificationUiState
+    data class Error(val message: String) : NotificationUiState
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,18 +100,39 @@ fun NotificationCenterScreen(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val notifications by notificationRepository?.notificationsFlow?.collectAsState()
-        ?: remember { mutableStateOf(emptyList()) }
+    var activeTab by remember { mutableStateOf(NotificationTab.UNREAD) }
+    var uiState by remember { mutableStateOf<NotificationUiState>(NotificationUiState.Loading) }
+
     val unreadCount by notificationRepository?.unreadCountFlow?.collectAsState()
         ?: remember { mutableStateOf(0) }
 
-    var isLoading by remember { mutableStateOf(false) }
+    fun loadNotifications(tab: NotificationTab, forceRefresh: Boolean = false) {
+        if (notificationRepository == null) {
+            uiState = NotificationUiState.Error("Notification repository not initialized.")
+            return
+        }
 
-    LaunchedEffect(Unit) {
-        isLoading = true
-        notificationRepository?.fetchNotificationHistory()
-        notificationRepository?.fetchUnreadCount()
-        isLoading = false
+        coroutineScope.launch {
+            uiState = NotificationUiState.Loading
+            uiState = when (val res = notificationRepository.fetchNotificationHistory(page = 0, size = 20, unreadOnly = tab.unreadOnly)) {
+                is com.muscleplay.app.core.network.NetworkResult.Success -> {
+                    NotificationUiState.Success(res.data)
+                }
+
+                is com.muscleplay.app.core.network.NetworkResult.Error -> {
+                    NotificationUiState.Error("Unable to load notifications. Please try again.")
+                }
+
+                is com.muscleplay.app.core.network.NetworkResult.Exception -> {
+                    NotificationUiState.Error("Unable to load notifications. Please check your connection.")
+                }
+            }
+            notificationRepository.fetchUnreadCount()
+        }
+    }
+
+    LaunchedEffect(activeTab) {
+        loadNotifications(activeTab)
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "notifPulse")
@@ -182,32 +214,35 @@ fun NotificationCenterScreen(
                         }
                     },
                     actions = {
-                        if (notifications.any { !it.read }) {
-                            TextButton(
-                                onClick = {
-                                    coroutineScope.launch {
+                        TextButton(
+                            onClick = {
+                                coroutineScope.launch {
+                                    if (unreadCount <= 0) {
+                                        snackbarHostState.showSnackbar("All notifications are already read!")
+                                    } else {
                                         notificationRepository?.markAllAsRead()
+                                        loadNotifications(activeTab, forceRefresh = true)
                                         snackbarHostState.showSnackbar("All notifications marked as read")
                                     }
                                 }
+                            }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.DoneAll,
-                                        contentDescription = "Mark All Read",
-                                        tint = OrangeSecondary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        "Mark All Read",
-                                        color = OrangeSecondary,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp
-                                    )
-                                }
+                                Icon(
+                                    Icons.Default.DoneAll,
+                                    contentDescription = "Mark All Read",
+                                    tint = OrangeSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    "Mark All Read",
+                                    color = OrangeSecondary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
                             }
                         }
                     },
@@ -215,93 +250,155 @@ fun NotificationCenterScreen(
                 )
             }
         ) { innerPadding ->
-            if (notifications.isEmpty() && !isLoading) {
-                // Empty Notification Center State
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Box(
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 32.dp, top = 8.dp)
+            ) {
+                // Tab Segmented Controller (Unread / All)
+                item {
+                    Row(
                         modifier = Modifier
-                            .size(80.dp)
-                            .clip(CircleShape)
-                            .background(OrangePrimary.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(
-                            Icons.Default.NotificationsNone,
-                            contentDescription = null,
-                            tint = OrangeSecondary,
-                            modifier = Modifier.size(42.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text(
-                        text = "You're All Caught Up! 🎉",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White
-                    )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = "Workout reminders, challenge alerts, and community achievements will appear here.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    Button(
-                        onClick = {
-                            coroutineScope.launch {
-                                isLoading = true
-                                notificationRepository?.fetchNotificationHistory()
-                                isLoading = false
+                        NotificationTab.entries.forEach { tab ->
+                            val isSelected = activeTab == tab
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (isSelected) OrangePrimary else Color.Transparent
+                                    )
+                                    .clickable {
+                                        if (activeTab != tab) {
+                                            activeTab = tab
+                                        }
+                                    }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (tab == NotificationTab.UNREAD && unreadCount > 0) "${tab.label} ($unreadCount)" else tab.label,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = if (isSelected) Color.White else Color.White.copy(alpha = 0.6f)
+                                )
                             }
-                        },
-                        shape = RoundedCornerShape(20.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                            Text("Refresh", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 32.dp, top = 8.dp)
-                ) {
-                    items(notifications, key = { it.id }) { item ->
-                        NotificationCardItem(
-                            item = item,
-                            onClick = {
-                                coroutineScope.launch {
-                                    notificationRepository?.markAsRead(item.id)
-                                    val safeRoute = com.muscleplay.app.navigation.NotificationRouteWhitelist.mapToSafeRoute(item.targetRoute)
-                                    if (!safeRoute.isNullOrBlank()) {
-                                        onNavigateToRoute(safeRoute)
+
+                when (val state = uiState) {
+                    is NotificationUiState.Loading -> {
+                        items(4) {
+                            ShimmerNotificationCard()
+                        }
+                    }
+
+                    is NotificationUiState.Error -> {
+                        item {
+                            Surface(
+                                color = OrangePrimary.copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(16.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, OrangePrimary.copy(alpha = 0.4f)),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = state.message,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    OutlinedButton(
+                                        onClick = { loadNotifications(activeTab, forceRefresh = true) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, OrangePrimary),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = OrangePrimary)
+                                    ) {
+                                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Retry", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
-                        )
+                        }
+                    }
+
+                    is NotificationUiState.Success -> {
+                        if (state.items.isEmpty()) {
+                            item {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 40.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(72.dp)
+                                            .clip(CircleShape)
+                                            .background(OrangePrimary.copy(alpha = 0.2f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Default.NotificationsNone,
+                                            contentDescription = null,
+                                            tint = OrangeSecondary,
+                                            modifier = Modifier.size(36.dp)
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(14.dp))
+
+                                    Text(
+                                        text = if (activeTab == NotificationTab.UNREAD) "No Unread Notifications!" else "You're All Caught Up!",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
+                                    )
+
+                                    Spacer(modifier = Modifier.height(6.dp))
+
+//                                    Text(
+//                                        text = if (activeTab == NotificationTab.UNREAD) "All unread challenge alerts and reminders will appear here." else "Workout reminders, challenge alerts, and achievements will appear here.",
+//                                        style = MaterialTheme.typography.bodySmall,
+//                                        color = Color.White.copy(alpha = 0.7f)
+//                                    )
+                                }
+                            }
+                        } else {
+                            items(state.items, key = { it.id }) { item ->
+                                NotificationCardItem(
+                                    item = item,
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            if (!item.read) {
+                                                notificationRepository?.markAsRead(item.id)
+                                                loadNotifications(activeTab)
+                                            }
+                                            val safeRoute = com.muscleplay.app.navigation.NotificationRouteWhitelist.mapToSafeRoute(item.displayTargetRoute)
+                                            if (!safeRoute.isNullOrBlank()) {
+                                                onNavigateToRoute(safeRoute)
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -314,7 +411,7 @@ private fun NotificationCardItem(
     item: NotificationItemDto,
     onClick: () -> Unit
 ) {
-    val (categoryIcon, iconTint) = when (item.category) {
+    val (categoryIcon, iconTint) = when (item.displayCategory) {
         "WORKOUT_REMINDER" -> Icons.Default.FitnessCenter to OrangePrimary
         "WORKOUT_COMPLETED" -> Icons.Default.CheckCircle to Color(0xFF4CAF50)
         "ACHIEVEMENT_UNLOCKED" -> Icons.Default.EmojiEvents to OrangeSecondary
@@ -350,7 +447,7 @@ private fun NotificationCardItem(
             ) {
                 Icon(
                     imageVector = categoryIcon,
-                    contentDescription = item.category,
+                    contentDescription = item.displayCategory,
                     tint = iconTint,
                     modifier = Modifier.size(24.dp)
                 )
@@ -366,7 +463,7 @@ private fun NotificationCardItem(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = item.title,
+                        text = item.displayTitle,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = if (!item.read) FontWeight.ExtraBold else FontWeight.Bold,
                         color = Color.White,
@@ -386,15 +483,15 @@ private fun NotificationCardItem(
                 }
 
                 Text(
-                    text = item.body,
+                    text = item.displayBody,
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = if (!item.read) 0.90f else 0.65f),
                     lineHeight = 18.sp
                 )
 
-                if (item.timestamp.isNotBlank()) {
+                if (item.displayTimestamp.isNotBlank()) {
                     Text(
-                        text = item.timestamp,
+                        text = item.displayTimestamp,
                         style = MaterialTheme.typography.labelSmall,
                         color = OrangeSecondary,
                         fontWeight = FontWeight.Bold,
@@ -403,5 +500,31 @@ private fun NotificationCardItem(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ShimmerNotificationCard() {
+    val infiniteTransition = rememberInfiniteTransition(label = "shimmerNotif")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 0.2f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(800, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "alphaNotif"
+    )
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White.copy(alpha = 0.05f),
+        modifier = Modifier.fillMaxWidth().height(80.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.White.copy(alpha = alpha))
+        )
     }
 }

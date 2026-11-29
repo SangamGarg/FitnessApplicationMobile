@@ -20,22 +20,37 @@ data class NotificationPreferenceRequestDto(
 @Serializable
 data class NotificationItemDto(
     val id: String = "",
-    val title: String = "",
-    val body: String = "",
-    val category: String = "SYSTEM_ANNOUNCEMENT",
-    val timestamp: String = "",
+    val title: String? = null,
+    val body: String? = null,
+    val imageUrl: String? = null,
+    val data: Map<String, String>? = null,
+    val createdAt: String? = null,
+    val readAt: String? = null,
     val read: Boolean = false,
+    val category: String? = null,
+    val timestamp: String? = null,
     val targetRoute: String? = null,
-)
+) {
+    val displayTitle: String
+        get() = title ?: "Notification"
+
+    val displayBody: String
+        get() = body ?: ""
+
+    val displayCategory: String
+        get() = category ?: data?.get("category") ?: "SYSTEM_ANNOUNCEMENT"
+
+    val displayTimestamp: String
+        get() = timestamp ?: createdAt?.take(10) ?: "Recent"
+
+    val displayTargetRoute: String?
+        get() = targetRoute ?: data?.get("targetRoute") ?: data?.get("route")
+}
 
 @Serializable
 data class NotificationHistoryResponseDto(
     val content: List<NotificationItemDto> = emptyList(),
-    val page: Int = 0,
-    val size: Int = 20,
-    val totalElements: Long = 0,
-    val totalPages: Int = 0,
-    val last: Boolean = true,
+    val page: PageMetadata = PageMetadata(),
     val unreadCount: Int = 0,
 )
 

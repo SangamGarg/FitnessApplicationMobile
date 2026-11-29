@@ -339,9 +339,12 @@ fun ProfileScreen(
                         dismissActionContentColor = TextMuted
                     )
                 }
-            }) { _ ->
+            }) { innerPadding ->
             Column(
-                modifier = Modifier.fillMaxSize().nestedScroll(nestedScrollConnection)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .nestedScroll(nestedScrollConnection)
             ) {
                 // Pinned Header with Level & XP Bar
                 Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
@@ -366,7 +369,10 @@ fun ProfileScreen(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = 16.dp, end = 16.dp, top = 16.dp, bottom = 90.dp
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 16.dp,
+                        bottom = 90.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {

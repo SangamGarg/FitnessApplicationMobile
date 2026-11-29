@@ -239,8 +239,7 @@ fun MusclePlayNavigation(
         NavHost(
             navController = navController,
             startDestination = Routes.SPLASH,
-            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)
-                .statusBarsPadding()
+            modifier = Modifier.fillMaxSize()
         ) {
             composable(Routes.SPLASH) {
                 SplashScreen(

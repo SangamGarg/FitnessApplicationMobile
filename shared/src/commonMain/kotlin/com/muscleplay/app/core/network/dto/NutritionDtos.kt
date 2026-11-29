@@ -21,6 +21,36 @@ data class UpdateNutritionGoalRequest(
 )
 
 @Serializable
+data class NutritionGoalResponse(
+    val dailyCalories: Double? = null,
+    val dailyProtein: Double? = null,
+    val dailyCarbohydrates: Double? = null,
+    val dailyFat: Double? = null,
+)
+
+@Serializable
+data class MealEntryResponse(
+    val id: String? = null,
+    val foodId: String? = null,
+    val foodName: String? = null,
+    val mealType: String? = null,
+    val mealDate: String? = null,
+    val quantityGrams: Double? = null,
+    val quantityUnit: String? = null,
+    val calories: Double? = null,
+    val protein: Double? = null,
+    val carbohydrates: Double? = null,
+    val fat: Double? = null,
+    val fiber: Double? = null,
+    val sugar: Double? = null,
+    val notes: String? = null,
+    val createdAt: String? = null,
+    val clientMealId: String? = null,
+    val photoUrl: String? = null,
+    val syncStatus: String? = null,
+)
+
+@Serializable
 data class DailyNutritionHomeSummaryResponse(
     val title: String? = null,
     val subTitle: String? = null,

@@ -4,7 +4,7 @@ import com.muscleplay.app.core.network.ApiClient
 import com.muscleplay.app.core.network.auth.TokenStorageManager
 import com.muscleplay.app.core.network.auth.UserSessionRepository
 import com.muscleplay.app.core.network.auth.UserSessionRepositoryImpl
-import com.muscleplay.app.core.network.notification.NotificationRepository
+import com.muscleplay.app.feature.notification.data.NotificationRepository
 import com.muscleplay.app.feature.auth.AuthRepository
 import com.muscleplay.app.feature.diet.data.InMemoryMealDao
 import com.muscleplay.app.feature.diet.data.MealDao
