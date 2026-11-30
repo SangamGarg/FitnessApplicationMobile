@@ -36,6 +36,7 @@ data class EmailFormUiState(
     val osVersion: String = "Android 15",
     val appVersion: String = "1.0.0",
     val manufacturer: String = "Android",
+    val deviceType: String = "ANDROID",
     val isDiagnosticExpanded: Boolean = false,
 ) {
     val totalAttachmentSizeBytes: Long
@@ -65,14 +66,14 @@ class EmailSupportViewModel(
     private val _uiState = MutableStateFlow(EmailFormUiState())
     val uiState: StateFlow<EmailFormUiState> = _uiState.asStateFlow()
 
-    //TODO SEND REAL DEVICE INFO IN THE EMAIL
     init {
         val deviceInfo = deviceInstallationManager.getDeviceInfo()
         _uiState.value = _uiState.value.copy(
-            deviceModel = deviceInfo.deviceName,
-            appVersion = deviceInfo.appVersion?:"v1.0.0",
-            osVersion = "Android OS",
-            manufacturer = "Build.MANUFACTURER",
+            appVersion = deviceInfo.appVersion,
+            osVersion = deviceInfo.osVersion,
+            deviceModel = deviceInfo.deviceModel,
+            manufacturer = deviceInfo.manufacturer,
+            deviceType = deviceInfo.platform.name
         )
         loadHomeData()
     }
@@ -220,7 +221,7 @@ class EmailSupportViewModel(
                 manufacturer = state.manufacturer,
                 isBatteryOptimizationIgnored = true,
                 isGoogleFitLinked = false,
-                deviceType = "ANDROID"
+                deviceType = state.deviceType
             )
 
             val requestDto = EmailFromUserRequestDto(

@@ -111,10 +111,20 @@ fun RaiseTicketScreen(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
-                    title = { Text(uiState.homeTitle, fontWeight = FontWeight.Bold, color = Color.White) },
+                    title = {
+                        Text(
+                            uiState.homeTitle,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Color.White
+                            )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -242,23 +252,39 @@ fun RaiseTicketScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Subject", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(
+                                "Subject",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
                             Text(
                                 "${uiState.subject.length} / ${uiState.validation.subjectMaxLength}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (uiState.isSubjectValid || uiState.subject.isEmpty()) Color.White.copy(alpha = 0.5f) else OrangePrimary
+                                color = if (uiState.isSubjectValid || uiState.subject.isEmpty()) Color.White.copy(
+                                    alpha = 0.5f
+                                ) else OrangePrimary
                             )
                         }
 
                         OutlinedTextField(
                             value = uiState.subject,
                             onValueChange = { viewModel.updateSubject(it) },
-                            placeholder = { Text("Short title for your support request...", color = Color.White.copy(alpha = 0.4f)) },
+                            placeholder = {
+                                Text(
+                                    "Short title for your support request...",
+                                    color = Color.White.copy(alpha = 0.4f)
+                                )
+                            },
                             isError = uiState.subject.isNotEmpty() && !uiState.isSubjectValid,
                             trailingIcon = {
                                 if (uiState.subject.isNotEmpty()) {
                                     IconButton(onClick = { viewModel.updateSubject("") }) {
-                                        Icon(Icons.Default.Clear, contentDescription = "Clear", tint = Color.White.copy(alpha = 0.5f))
+                                        Icon(
+                                            Icons.Default.Clear,
+                                            contentDescription = "Clear",
+                                            tint = Color.White.copy(alpha = 0.5f)
+                                        )
                                     }
                                 }
                             },
@@ -287,18 +313,30 @@ fun RaiseTicketScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Detailed Description", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(
+                                "Detailed Description",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
                             Text(
                                 "${uiState.description.length} / ${uiState.validation.messageMaxLength}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (uiState.isDescriptionValid || uiState.description.isEmpty()) Color.White.copy(alpha = 0.5f) else OrangePrimary
+                                color = if (uiState.isDescriptionValid || uiState.description.isEmpty()) Color.White.copy(
+                                    alpha = 0.5f
+                                ) else OrangePrimary
                             )
                         }
 
                         OutlinedTextField(
                             value = uiState.description,
                             onValueChange = { viewModel.updateDescription(it) },
-                            placeholder = { Text("Provide details, steps to reproduce, or relevant info...", color = Color.White.copy(alpha = 0.4f)) },
+                            placeholder = {
+                                Text(
+                                    "Provide details, steps to reproduce, or relevant info...",
+                                    color = Color.White.copy(alpha = 0.4f)
+                                )
+                            },
                             isError = uiState.description.isNotEmpty() && !uiState.isDescriptionValid,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -344,14 +382,28 @@ fun RaiseTicketScreen(
                                 onClick = { openAttachmentPicker() },
                                 enabled = uiState.attachments.size < uiState.validation.maxAttachments,
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary.copy(alpha = 0.25f))
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = OrangePrimary.copy(
+                                        alpha = 0.25f
+                                    )
+                                )
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Icon(Icons.Default.AttachFile, contentDescription = "Attach", tint = OrangeSecondary, modifier = Modifier.size(18.dp))
-                                    Text("Add File", fontWeight = FontWeight.Bold, color = OrangeSecondary, fontSize = 12.sp)
+                                    Icon(
+                                        Icons.Default.AttachFile,
+                                        contentDescription = "Attach",
+                                        tint = OrangeSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        "Add File",
+                                        fontWeight = FontWeight.Bold,
+                                        color = OrangeSecondary,
+                                        fontSize = 12.sp
+                                    )
                                 }
                             }
                         }
@@ -362,14 +414,25 @@ fun RaiseTicketScreen(
                                     Surface(
                                         color = Color.White.copy(alpha = 0.08f),
                                         shape = RoundedCornerShape(12.dp),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, OrangePrimary.copy(alpha = 0.4f))
+                                        border = androidx.compose.foundation.BorderStroke(
+                                            1.dp,
+                                            OrangePrimary.copy(alpha = 0.4f)
+                                        )
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            modifier = Modifier.padding(
+                                                horizontal = 10.dp,
+                                                vertical = 6.dp
+                                            ),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Icon(Icons.Default.Image, contentDescription = null, tint = OrangeSecondary, modifier = Modifier.size(16.dp))
+                                            Icon(
+                                                Icons.Default.Image,
+                                                contentDescription = null,
+                                                tint = OrangeSecondary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
                                             Text(
                                                 "${att.name} (${formatFileSize(att.sizeBytes)})",
                                                 style = MaterialTheme.typography.labelSmall,
@@ -379,7 +442,12 @@ fun RaiseTicketScreen(
                                                 onClick = { viewModel.removeAttachment(index) },
                                                 modifier = Modifier.size(18.dp)
                                             ) {
-                                                Icon(Icons.Default.Close, contentDescription = "Remove", tint = Color.Red, modifier = Modifier.size(14.dp))
+                                                Icon(
+                                                    Icons.Default.Close,
+                                                    contentDescription = "Remove",
+                                                    tint = Color.Red,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
                                             }
                                         }
                                     }
@@ -401,9 +469,22 @@ fun RaiseTicketScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(Icons.Default.PermDeviceInformation, contentDescription = null, tint = OrangeSecondary, modifier = Modifier.size(20.dp))
-                                    Text("Auto-Attached Diagnostics Info", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.PermDeviceInformation,
+                                        contentDescription = null,
+                                        tint = OrangeSecondary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        "Auto-Attached Diagnostics Info",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
                                 }
                             }
 
@@ -412,7 +493,9 @@ fun RaiseTicketScreen(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 DiagnosticRow("Device Model:", uiState.deviceModel)
+                                DiagnosticRow("Manufacturer:", uiState.manufacturer)
                                 DiagnosticRow("App Version:", uiState.appVersion)
+                                DiagnosticRow("Other Info:", uiState.osVersion)
                             }
                         }
                     }
@@ -434,14 +517,25 @@ fun RaiseTicketScreen(
                             )
                         ) {
                             if (uiState.isSubmitting) {
-                                CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp)
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
                             } else {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
-                                    Text("Send Support Ticket", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.Send,
+                                        contentDescription = "Send"
+                                    )
+                                    Text(
+                                        "Send Support Ticket",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp
+                                    )
                                 }
                             }
                         }
@@ -476,14 +570,32 @@ fun RaiseTicketScreen(
                             .background(Color(0xFF4CAF50).copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = "Success", tint = Color(0xFF4CAF50), modifier = Modifier.size(36.dp))
+                        Icon(
+                            Icons.Default.CheckCircle,
+                            contentDescription = "Success",
+                            tint = Color(0xFF4CAF50),
+                            modifier = Modifier.size(36.dp)
+                        )
                     }
                 },
-                title = { Text("Ticket Submitted!", fontWeight = FontWeight.Bold, color = Color.White) },
+                title = {
+                    Text(
+                        "Ticket Submitted!",
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Your ticket reference ${uiState.createdTicketNumber} has been created.", fontWeight = FontWeight.Bold, color = OrangeSecondary)
-                        Text("Our engineering team will review your ticket and reply within 24 hours.", color = Color.White.copy(alpha = 0.8f))
+                        Text(
+                            "Your ticket reference ${uiState.createdTicketNumber} has been created.",
+                            fontWeight = FontWeight.Bold,
+                            color = OrangeSecondary
+                        )
+                        Text(
+                            "Our engineering team will review your ticket and reply within 24 hours.",
+                            color = Color.White.copy(alpha = 0.8f)
+                        )
                     }
                 },
                 confirmButton = {
@@ -560,8 +672,17 @@ private fun DiagnosticRow(label: String, value: String) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f))
-        Text(value, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.6f)
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = Color.White
+        )
     }
 }
 

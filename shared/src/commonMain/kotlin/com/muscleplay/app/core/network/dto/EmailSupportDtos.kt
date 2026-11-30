@@ -63,4 +63,28 @@ data class SupportAttachment(
     val mimeType: String,
     val bytes: ByteArray? = null,
     val uriString: String? = null,
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as SupportAttachment
+
+        if (sizeBytes != other.sizeBytes) return false
+        if (name != other.name) return false
+        if (mimeType != other.mimeType) return false
+        if (!bytes.contentEquals(other.bytes)) return false
+        if (uriString != other.uriString) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = sizeBytes.hashCode()
+        result = 31 * result + name.hashCode()
+        result = 31 * result + mimeType.hashCode()
+        result = 31 * result + (bytes?.contentHashCode() ?: 0)
+        result = 31 * result + uriString.hashCode()
+        return result
+    }
+}

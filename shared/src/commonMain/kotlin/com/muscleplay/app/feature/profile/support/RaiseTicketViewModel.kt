@@ -35,6 +35,7 @@ data class RaiseTicketUiState(
     val osVersion: String = "Android 15",
     val appVersion: String = "1.0.0",
     val manufacturer: String = "Android",
+    val deviceType: String = "ANDROID",
 ) {
     val totalAttachmentSizeBytes: Long
         get() = attachments.sumOf { it.sizeBytes }
@@ -66,8 +67,11 @@ class RaiseTicketViewModel(
     init {
         val deviceInfo = deviceInstallationManager.getDeviceInfo()
         _uiState.value = _uiState.value.copy(
-            deviceModel = deviceInfo.deviceName,
-            appVersion = deviceInfo.appVersion ?: "1.0.0"
+            appVersion = deviceInfo.appVersion,
+            osVersion = deviceInfo.osVersion,
+            deviceModel = deviceInfo.deviceModel,
+            manufacturer = deviceInfo.manufacturer,
+            deviceType = deviceInfo.platform.name
         )
         loadTicketsHome()
     }
@@ -202,7 +206,7 @@ class RaiseTicketViewModel(
                 manufacturer = state.manufacturer,
                 isBatteryOptimizationIgnored = true,
                 isGoogleFitLinked = false,
-                deviceType = "ANDROID"
+                deviceType = state.deviceType
             )
 
             val requestDto = CreateSupportTicketRequestDTO(

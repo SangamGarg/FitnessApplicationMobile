@@ -9,7 +9,10 @@ data class DeviceInfo(
     val deviceId: String,
     val platform: DevicePlatform,
     val deviceName: String,
-    val appVersion: String?
+    val appVersion: String,
+    val osVersion: String,
+    val deviceModel: String,
+    val manufacturer: String,
 )
 
 expect class DeviceInstallationManager() {

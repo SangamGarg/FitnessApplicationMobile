@@ -525,8 +525,10 @@ fun EmailSupportScreen(
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     DiagnosticRow("Device Model:", uiState.deviceModel)
-                                    DiagnosticRow("OS Version:", uiState.osVersion)
+                                    DiagnosticRow("Manufacturer:", uiState.manufacturer)
                                     DiagnosticRow("App Version:", uiState.appVersion)
+                                    DiagnosticRow("Other Info:", uiState.osVersion)
+
                                 }
                             }
                         }

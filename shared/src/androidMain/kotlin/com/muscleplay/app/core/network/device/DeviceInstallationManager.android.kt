@@ -1,6 +1,9 @@
 package com.muscleplay.app.core.network.device
 
 import android.os.Build
+import androidx.core.content.pm.PackageInfoCompat
+import com.muscleplay.app.core.network.auth.AndroidAppContext
+import java.util.Locale
 import java.util.UUID
 
 actual class DeviceInstallationManager {
@@ -14,8 +17,34 @@ actual class DeviceInstallationManager {
     }
 
     actual fun getDeviceInfo(): DeviceInfo {
-        val model = Build.MODEL ?: "Android Device"
-        val manufacturer = Build.MANUFACTURER ?: ""
+        val ctx = AndroidAppContext.applicationContext
+        val packageInfo = try {
+            ctx?.let { it.packageManager.getPackageInfo(it.packageName, 0) }
+        } catch (e: Throwable) {
+            null
+        }
+
+        val appVersionName = packageInfo?.versionName?.ifBlank { "1.0.0" } ?: "1.0.0"
+
+        val versionCode = if (packageInfo != null) {
+            try {
+                PackageInfoCompat.getLongVersionCode(packageInfo)
+            } catch (e: Throwable) {
+                @Suppress("DEPRECATION")
+                packageInfo.versionCode.toLong()
+            }
+        } else {
+            1L
+        }
+
+        val sdkInt = Build.VERSION.SDK_INT
+        val releaseVersion = Build.VERSION.RELEASE ?: "Android"
+        val osVersionFormatted = "OS: $releaseVersion, SDK: $sdkInt, Build: $versionCode"
+
+        val model = "${Build.MODEL} (${DevicePlatform.ANDROID})" ?: "Android Device"
+        val manufacturer = Build.MANUFACTURER ?: "Android"
+        val manufacturerReturn = Build.MANUFACTURER?.uppercase(Locale.ROOT) ?: "Android"
+
         val deviceName = if (model.startsWith(manufacturer, ignoreCase = true)) {
             model.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
         } else {
@@ -26,7 +55,10 @@ actual class DeviceInstallationManager {
             deviceId = getDeviceId(),
             platform = DevicePlatform.ANDROID,
             deviceName = deviceName.ifBlank { "Android Device" },
-            appVersion = "1.0.0"
+            appVersion = appVersionName,
+            osVersion = osVersionFormatted,
+            deviceModel = model,
+            manufacturer = manufacturerReturn
         )
     }
 }
