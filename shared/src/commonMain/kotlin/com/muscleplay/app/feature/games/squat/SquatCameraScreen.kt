@@ -4,5 +4,10 @@ import androidx.compose.runtime.Composable
 
 @Composable
 expect fun SquatCameraScreen(
-    onBack: () -> Unit
+    sessionId: String = "",
+    onBack: () -> Unit,
+    onGameCompleted: (
+        reps: Int,
+        durationSeconds: Int
+    ) -> Unit = { _, _ -> }
 )

@@ -19,12 +19,12 @@ data class DashboardResponseDto(
     val wallet: WalletSummary? = null,
     val notifications: NotificationSummary? = null,
     val banners: List<AppBannerResponse> = emptyList(),
+    val welcomeReward: WelcomeRewardMessage? = null,
     val user: UserSummary? = null,
     val activity: ActivitySummaryResponseDto? = null,
     val nutrition: DailyNutritionHomeSummaryResponse? = null,
     val workoutAnalytics: WorkoutAnalyticsOverviewResponse? = null,
     val recommendedWorkout: WorkoutRecommendation? = null,
-    val gamification: GamificationSummary? = null,
     val achievements: AchievementSummary? = null,
     val challenges: ChallengeSummary? = null,
     val generatedAt: String? = null,
@@ -69,6 +69,14 @@ data class DashboardResponseDto(
     )
 
     @Serializable
+    data class WelcomeRewardMessage(
+        val amountCoins: Long? = null,
+        val title: String? = null,
+        val message: String? = null,
+        val buttonText: String? = null,
+    )
+
+    @Serializable
     data class WorkoutRecommendation(
         val id: Long? = null,
         val planKey: String? = null,
@@ -80,16 +88,6 @@ data class DashboardResponseDto(
         val daysPerWeek: Int = 0,
     )
 
-    @Serializable
-    data class GamificationSummary(
-        val totalXp: Long = 0L,
-        val level: Int = 1,
-        val coins: Long = 0L,
-        val currentStreak: Int = 0,
-        val longestStreak: Int = 0,
-        val lastActiveDate: String? = null,
-        val xpToNextLevel: Long = 0L,
-    )
 
     @Serializable
     data class AchievementSummary(

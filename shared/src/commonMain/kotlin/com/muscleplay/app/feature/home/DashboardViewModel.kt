@@ -86,4 +86,15 @@ class DashboardViewModel(
     fun refresh() {
         loadDashboard(isRefresh = true)
     }
+
+    fun acknowledgeWelcomeReward() {
+        coroutineScope.launch {
+            val currentState = _uiState.value
+            if (currentState is DashboardUiState.Success) {
+                val updatedData = currentState.data.copy(welcomeReward = null)
+                _uiState.value = currentState.copy(data = updatedData)
+            }
+            repository.acknowledgeWelcomeReward()
+        }
+    }
 }

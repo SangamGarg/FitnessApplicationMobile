@@ -430,6 +430,16 @@ class ApiClient(
         )
     }
 
+    override suspend fun acknowledgeWelcomeReward(accessToken: String): NetworkResult<Boolean> {
+        val authHeader =
+            if (accessToken.isNotBlank()) mapOf("Authorization" to "Bearer $accessToken") else emptyMap()
+        return executeKtorRequest(
+            url = "$baseUrl/dashboard/welcome-reward/acknowledge",
+            httpMethod = HttpMethod.Post,
+            headers = authHeader
+        )
+    }
+
     override suspend fun submitFeedback(
         accessToken: String,
         request: FeedbackRequestDto,

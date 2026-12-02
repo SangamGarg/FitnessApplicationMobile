@@ -8,6 +8,7 @@ import com.muscleplay.app.core.network.dto.DashboardResponseDto
 
 interface DashboardRepository {
     suspend fun getDashboard(): NetworkResult<DashboardResponseDto>
+    suspend fun acknowledgeWelcomeReward(): NetworkResult<Boolean>
 }
 
 class DashboardRepositoryImpl(
@@ -22,5 +23,10 @@ class DashboardRepositoryImpl(
             userSessionRepository?.updateProfileFromSummary(result.data.user)
         }
         return result
+    }
+
+    override suspend fun acknowledgeWelcomeReward(): NetworkResult<Boolean> {
+        val accessToken = tokenStorageManager.accessToken ?: ""
+        return apiClient.acknowledgeWelcomeReward(accessToken)
     }
 }

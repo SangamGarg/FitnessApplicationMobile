@@ -20,8 +20,13 @@ interface WalletRepository {
     suspend fun fetchWalletEarn(forceRefresh: Boolean = false): NetworkResult<WalletEarnResponseDto>
     suspend fun fetchWalletCashout(forceRefresh: Boolean = false): NetworkResult<WalletCashoutResponseDto>
     suspend fun requestCashout(request: WalletCashoutRequestDto): NetworkResult<Boolean>
-    suspend fun fetchWalletTransactions(page: Int = 0, size: Int = 20): NetworkResult<WalletTransactionPageResponse>
+    suspend fun fetchWalletTransactions(
+        page: Int = 0,
+        size: Int = 20,
+    ): NetworkResult<WalletTransactionPageResponse>
+
     fun clearCache()
+    fun invalidateBalanceCache()
 }
 
 class WalletRepositoryImpl(
@@ -80,12 +85,18 @@ class WalletRepositoryImpl(
         }
     }
 
-    override suspend fun initiatePurchase(packageId: Long, transactionId: String): NetworkResult<Boolean> {
+    override suspend fun initiatePurchase(
+        packageId: Long,
+        transactionId: String,
+    ): NetworkResult<Boolean> {
         val accessToken = tokenStorageManager.accessToken ?: ""
         return apiClient.initiatePurchase(accessToken, packageId, transactionId)
     }
 
-    override suspend fun completePurchase(transactionId: String, success: Boolean): NetworkResult<Boolean> {
+    override suspend fun completePurchase(
+        transactionId: String,
+        success: Boolean,
+    ): NetworkResult<Boolean> {
         val accessToken = tokenStorageManager.accessToken ?: ""
         val result = apiClient.completePurchase(accessToken, transactionId, success)
         if (result is NetworkResult.Success && success) {
@@ -133,12 +144,24 @@ class WalletRepositoryImpl(
         return result
     }
 
-    override suspend fun fetchWalletTransactions(page: Int, size: Int): NetworkResult<WalletTransactionPageResponse> {
+    override suspend fun fetchWalletTransactions(
+        page: Int,
+        size: Int,
+    ): NetworkResult<WalletTransactionPageResponse> {
         val accessToken = tokenStorageManager.accessToken ?: ""
         return apiClient.fetchWalletTransactions(accessToken, page, size)
     }
 
     override fun clearCache() {
+        cachedHome = null
+        cachedRules = null
+        cachedBuy = null
+        cachedEarn = null
+        cachedCashout = null
+    }
+
+    override fun invalidateBalanceCache() {
+        cachedHome = null
         cachedHome = null
         cachedRules = null
         cachedBuy = null

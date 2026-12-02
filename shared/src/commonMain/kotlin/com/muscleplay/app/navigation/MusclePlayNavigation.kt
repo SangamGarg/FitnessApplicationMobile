@@ -7,11 +7,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LockReset
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,9 +26,13 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -233,6 +239,8 @@ fun MusclePlayNavigation(
             )
         }
 
+    val isSessionExpired by appContainer.authRepository.tokenStorageManager.onSessionExpired.collectAsState()
+
     Box(
         modifier = Modifier.fillMaxSize().background(DarkBackground)
     ) {
@@ -381,22 +389,18 @@ fun MusclePlayNavigation(
             composable(Routes.GAMES) {
                 GamesScreen(
                     gamesRepository = appContainer.gamesRepository,
-                    onPlayGame = { gameId ->
+                    onPlayGame = { gameId, sessionId ->
                         when (gameId) {
-                            Routes.SQUAT_MASTER_ROUTE, "squat_master" -> {
-                                navController.navigate(Routes.SQUAT_MASTER_ROUTE)
+                            "squat_master" -> {
+                                navController.navigate(
+                                    "${Routes.SQUAT_MASTER_ROUTE}/$sessionId"
+                                )
                             }
 
-                            Routes.REP_CHALLENGE_ROUTE, "rep_challenge" -> {
-                                navController.navigate(Routes.REP_CHALLENGE_ROUTE)
-                            }
-
-                            Routes.PUSH_UP_MASTER_ROUTE, "push_up_master" -> {
-                                navController.navigate(Routes.PUSH_UP_MASTER_ROUTE)
-                            }
-
-                            else -> {
-
+                            "push_up_master" -> {
+                                navController.navigate(
+                                    "${Routes.PUSH_UP_MASTER_ROUTE}/$sessionId"
+                                )
                             }
                         }
                     },
@@ -439,7 +443,8 @@ fun MusclePlayNavigation(
                 route = Routes.DYNAMIC_CALCULATOR,
                 arguments = listOf(navArgument("calcKey") { type = NavType.StringType })
             ) { backStackEntry ->
-                val calcKey = backStackEntry.destination.route?.substringAfterLast("/")?.takeIf { it != "calcKey" && it.isNotBlank() } ?: "bmi"
+                val calcKey = backStackEntry.destination.route?.substringAfterLast("/")
+                    ?.takeIf { it != "calcKey" && it.isNotBlank() } ?: "bmi"
                 DynamicCalculatorInputScreen(
                     calculatorKey = calcKey,
                     analyticsRepository = appContainer.analyticsRepository,
@@ -505,7 +510,7 @@ fun MusclePlayNavigation(
                     emailSupportRepository = appContainer.emailSupportRepository,
                     onBack = {
                         navController.popBackStack()
-                     })
+                    })
             }
             composable(
                 route = "${Routes.PROFILE_AI_BOT}?conversationId={conversationId}",
@@ -589,17 +594,57 @@ fun MusclePlayNavigation(
                         navController.popBackStack()
                     })
             }
-            composable(Routes.SQUAT_MASTER_ROUTE) {
+            composable(
+                route = "${Routes.SQUAT_MASTER_ROUTE}/{sessionId}",
+                arguments = listOf(navArgument("sessionId") { type = NavType.StringType; defaultValue = "" })
+            ) { backStackEntry ->
+                val sessionId = backStackEntry.destination.route?.substringAfterLast("/")?.takeIf { it != "sessionId" && it.isNotBlank() } ?: ""
                 SquatCameraScreen(
+                    sessionId = sessionId,
                     onBack = {
                         navController.popBackStack()
-                    })
+                    },
+                    onGameCompleted = { _, _ ->
+                        navController.popBackStack()
+                    }
+                )
+            }
+            composable(Routes.SQUAT_MASTER_ROUTE) {
+                SquatCameraScreen(
+                    sessionId = "",
+                    onBack = {
+                        navController.popBackStack()
+                    },
+                    onGameCompleted = { _, _ ->
+                        navController.popBackStack()
+                    }
+                )
+            }
+            composable(
+                route = "${Routes.PUSH_UP_MASTER_ROUTE}/{sessionId}",
+                arguments = listOf(navArgument("sessionId") { type = NavType.StringType; defaultValue = "" })
+            ) { backStackEntry ->
+                val sessionId = backStackEntry.destination.route?.substringAfterLast("/")?.takeIf { it != "sessionId" && it.isNotBlank() } ?: ""
+                PushUpCameraScreen(
+                    sessionId = sessionId,
+                    onBack = {
+                        navController.popBackStack()
+                    },
+                    onGameCompleted = { _, _ ->
+                        navController.popBackStack()
+                    }
+                )
             }
             composable(Routes.PUSH_UP_MASTER_ROUTE) {
                 PushUpCameraScreen(
+                    sessionId = "",
                     onBack = {
                         navController.popBackStack()
-                    })
+                    },
+                    onGameCompleted = { _, _ ->
+                        navController.popBackStack()
+                    }
+                )
             }
         }
 
@@ -689,6 +734,79 @@ fun MusclePlayNavigation(
                     }
                 }
             }
+        }
+
+        // Non-cancelable Session Expired Dialog when Refresh Token returns 401
+        if (isSessionExpired) {
+            AlertDialog(
+                onDismissRequest = { /* Non-cancelable */ },
+                properties = DialogProperties(
+                    dismissOnBackPress = false,
+                    dismissOnClickOutside = false
+                ),
+                shape = RoundedCornerShape(28.dp),
+                containerColor = Color(0xFF181824),
+                icon = {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .background(OrangePrimary.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LockReset,
+                            contentDescription = "Session Expired",
+                            tint = OrangeSecondary,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                },
+                title = {
+                    Text(
+                        text = "Session Expired",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Your session has expired. For your security, please sign in again to continue using MusclePlay.\n\nYour fitness progress and MP Coins are safe.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.85f),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            appContainer.authRepository.tokenStorageManager.clearSession()
+                            appContainer.authRepository.tokenStorageManager.resetSessionExpired()
+                            navController.navigate(Routes.SIGN_IN) {
+                                popUpTo(0) {
+                                    inclusive = true
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) {
+                        Text(
+                            text = "Sign In Again",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = Color.White
+                        )
+                    }
+                }
+            )
         }
     }
 }

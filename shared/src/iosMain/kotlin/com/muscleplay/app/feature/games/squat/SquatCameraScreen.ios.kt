@@ -12,7 +12,12 @@ import androidx.compose.ui.Modifier
 
 @Composable
 actual fun SquatCameraScreen(
-    onBack: () -> Unit
+    sessionId: String,
+    onBack: () -> Unit,
+    onGameCompleted: (
+        reps: Int,
+        durationSeconds: Int,
+    ) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),

@@ -67,6 +67,7 @@ sealed interface WalletHistoryUiState {
         val totalPages: Int,
         val hasMorePages: Boolean,
     ) : WalletHistoryUiState
+
     data class Error(val message: String) : WalletHistoryUiState
     data object Empty : WalletHistoryUiState
 }
@@ -74,7 +75,9 @@ sealed interface WalletHistoryUiState {
 sealed interface PurchaseTestState {
     data object Idle : PurchaseTestState
     data object Initiating : PurchaseTestState
-    data class Initiated(val packageDto: WalletPackageDto, val transactionId: String) : PurchaseTestState
+    data class Initiated(val packageDto: WalletPackageDto, val transactionId: String) :
+        PurchaseTestState
+
     data object Completing : PurchaseTestState
     data class Success(val message: String) : PurchaseTestState
     data class Error(val message: String) : PurchaseTestState
@@ -88,7 +91,7 @@ sealed interface CashoutRequestUiState {
 }
 
 data class MpCoinsHubUiState(
-    val activeTab: CoinsHubTab = CoinsHubTab.CASHOUT,
+    val activeTab: CoinsHubTab = CoinsHubTab.REFERRAL,
     val homeState: WalletHomeUiState = WalletHomeUiState.Loading,
     val rulesState: WalletRulesUiState = WalletRulesUiState.Idle,
     val buyState: WalletBuyUiState = WalletBuyUiState.Loading,
@@ -117,10 +120,12 @@ data class MpCoinsHubUiState(
     val recentTransaction: TransactionRecord? = null,
     val coinPacks: List<CoinPackItem> = emptyList(),
     val referrals: List<ReferralItem> = emptyList(),
-    val transactions: List<TransactionRecord> = emptyList()
+    val transactions: List<TransactionRecord> = emptyList(),
 ) {
     // UPI Regex as requested by prompt
-    val upiRegex = Regex("^(?=.{3,255}\$)(?=[^@]*@[^@]*\$)[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\$")
+    val upiRegex =
+        Regex("^(?=.{3,255}\$)(?=[^@]*@[^@]*\$)[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\$")
+
     // Bank Regexes as requested
     val accountNameRegex = Regex("^[\\p{L}][\\p{L}\\p{M} .'-]{1,99}\$")
     val accountNumberRegex = Regex("^[0-9]{8,18}\$")
@@ -154,10 +159,10 @@ data class MpCoinsHubUiState(
             val ifsc = bankForm.ifscCode.trim().uppercase()
 
             return name.isNotBlank() &&
-                name.matches(accountNameRegex) &&
-                accNum.matches(accountNumberRegex) &&
-                accNum == confirmAccNum &&
-                ifsc.matches(ifscRegex)
+                    name.matches(accountNameRegex) &&
+                    accNum.matches(accountNumberRegex) &&
+                    accNum == confirmAccNum &&
+                    ifsc.matches(ifscRegex)
         }
 
     val bankNameValidationError: String?
@@ -209,11 +214,12 @@ data class MpCoinsHubUiState(
 
     val isEligibleToRedeem: Boolean
         get() = selectedCoins in 1000..availableCoins &&
-            !is24HourLimitReached &&
-            isFormValid
+                !is24HourLimitReached &&
+                isFormValid
 
     val conversionRate: Double
-        get() = (cashoutState as? WalletCashoutUiState.Success)?.cashoutData?.conversionRate ?: 100.0
+        get() = (cashoutState as? WalletCashoutUiState.Success)?.cashoutData?.conversionRate
+            ?: 100.0
 
     val grossAmountRupees: Double
         get() = (selectedCoins / conversionRate.coerceAtLeast(1.0))
@@ -247,7 +253,8 @@ class MpCoinsHubViewModel(
             when (val result = repo.fetchWalletHome(forceRefresh)) {
                 is NetworkResult.Success -> {
                     val home = result.data
-                    val balance = home.balanceBox?.currentBalance?.toInt() ?: _uiState.value.availableCoins
+                    val balance =
+                        home.balanceBox?.currentBalance?.toInt() ?: _uiState.value.availableCoins
                     _uiState.value = _uiState.value.copy(
                         homeState = WalletHomeUiState.Success(home),
                         availableCoins = balance,
@@ -372,7 +379,8 @@ class MpCoinsHubViewModel(
         val currentTest = _uiState.value.purchaseTestState as? PurchaseTestState.Initiated ?: return
         val repo = walletRepository ?: run {
             if (success) {
-                val totalAdded = currentTest.packageDto.amountCoins + currentTest.packageDto.bonusCoins
+                val totalAdded =
+                    currentTest.packageDto.amountCoins + currentTest.packageDto.bonusCoins
                 _uiState.value = _uiState.value.copy(
                     availableCoins = _uiState.value.availableCoins + totalAdded.toInt(),
                     purchaseTestState = PurchaseTestState.Success("Successfully completed test purchase!")
@@ -436,9 +444,12 @@ class MpCoinsHubViewModel(
                     val earn = result.data
                     _uiState.value = _uiState.value.copy(
                         earnState = WalletEarnUiState.Success(earn),
-                        userReferralCode = earn.referralBox?.referralCode ?: _uiState.value.userReferralCode,
-                        totalFriendsInvited = earn.referralBox?.totalFriendsInvited ?: _uiState.value.totalFriendsInvited,
-                        referralCoinsEarned = earn.referralBox?.totalEarnedMpCoins?.toInt() ?: _uiState.value.referralCoinsEarned
+                        userReferralCode = earn.referralBox?.referralCode
+                            ?: _uiState.value.userReferralCode,
+                        totalFriendsInvited = earn.referralBox?.totalFriendsInvited
+                            ?: _uiState.value.totalFriendsInvited,
+                        referralCoinsEarned = earn.referralBox?.totalEarnedMpCoins?.toInt()
+                            ?: _uiState.value.referralCoinsEarned
                     )
                 }
 
@@ -488,7 +499,11 @@ class MpCoinsHubViewModel(
         }
     }
 
-    fun submitCashoutApiRequest(amountCoins: Long, type: String, detailsJson: String = "{\"upiId\":\"testuser@upi\"}") {
+    fun submitCashoutApiRequest(
+        amountCoins: Long,
+        type: String,
+        detailsJson: String = "{\"upiId\":\"testuser@upi\"}",
+    ) {
         if (_uiState.value.cashoutRequestState is CashoutRequestUiState.Submitting) return
 
         val repo = walletRepository ?: run {
@@ -497,7 +512,8 @@ class MpCoinsHubViewModel(
         }
 
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(cashoutRequestState = CashoutRequestUiState.Submitting)
+            _uiState.value =
+                _uiState.value.copy(cashoutRequestState = CashoutRequestUiState.Submitting)
             val txnId = "txn_${Random.nextInt(100000, 999999)}"
             val req = WalletCashoutRequestDto(
                 amountCoins = amountCoins,
@@ -552,7 +568,8 @@ class MpCoinsHubViewModel(
                     val hasMore = currentPage < totalPages - 1
 
                     if (items.isEmpty()) {
-                        _uiState.value = _uiState.value.copy(historyState = WalletHistoryUiState.Empty)
+                        _uiState.value =
+                            _uiState.value.copy(historyState = WalletHistoryUiState.Empty)
                     } else {
                         _uiState.value = _uiState.value.copy(
                             historyState = WalletHistoryUiState.Success(
@@ -627,7 +644,11 @@ class MpCoinsHubViewModel(
         _uiState.value = _uiState.value.copy(selectedChannel = channel)
     }
 
-    fun updateUpiForm(upiId: String? = null, accountHolderName: String? = null, upiProvider: String? = null) {
+    fun updateUpiForm(
+        upiId: String? = null,
+        accountHolderName: String? = null,
+        upiProvider: String? = null,
+    ) {
         val current = _uiState.value.upiForm
         _uiState.value = _uiState.value.copy(
             upiForm = current.copy(
@@ -711,7 +732,9 @@ class MpCoinsHubViewModel(
 
         val detailsJson = when (state.selectedChannel) {
             PayoutChannel.BANK_TRANSFER -> {
-                "{\"accountHolderName\":\"${state.bankForm.accountHolderName.trim()}\",\"accountNumber\":\"${state.bankForm.accountNumber.trim()}\",\"ifscCode\":\"${state.bankForm.ifscCode.trim().uppercase()}\",\"bankName\":\"${state.bankForm.bankName.trim()}\",\"accountType\":\"${state.bankForm.accountType.trim()}\"}"
+                "{\"accountHolderName\":\"${state.bankForm.accountHolderName.trim()}\",\"accountNumber\":\"${state.bankForm.accountNumber.trim()}\",\"ifscCode\":\"${
+                    state.bankForm.ifscCode.trim().uppercase()
+                }\",\"bankName\":\"${state.bankForm.bankName.trim()}\",\"accountType\":\"${state.bankForm.accountType.trim()}\"}"
             }
 
             else -> {

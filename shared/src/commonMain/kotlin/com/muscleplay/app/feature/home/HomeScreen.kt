@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,7 +42,6 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Fastfood
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Flag
@@ -57,10 +57,10 @@ import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -89,6 +89,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.muscleplay.app.core.network.auth.UserProfile
 import com.muscleplay.app.core.network.auth.UserSessionRepository
@@ -221,7 +222,8 @@ fun HomeScreen(
                                 !it.contains("http", ignoreCase = true) &&
                                 !it.contains("timeout has expired", ignoreCase = true) &&
                                 !it.contains("Exception", ignoreCase = true)
-                    } ?: "Unable to load dashboard data right now. Please check your connection and try again."
+                    }
+                        ?: "Unable to load dashboard data right now. Please check your connection and try again."
 
                     DashboardErrorScreen(
                         message = sanitizedMessage,
@@ -253,6 +255,111 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxSize(),
                         bottomPadding = innerPadding.calculateBottomPadding()
                     )
+
+                    // Non-Exit-Able Welcome Reward Dialog
+                    data.welcomeReward?.let { reward ->
+                        AlertDialog(
+                            onDismissRequest = { /* Non-exit-able: Cannot be closed by tapping outside or back button */ },
+                            properties = DialogProperties(
+                                dismissOnBackPress = false,
+                                dismissOnClickOutside = false
+                            ),
+                            shape = RoundedCornerShape(28.dp),
+                            containerColor = CardBackground,
+                            icon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(60.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(Color(0xFFFFD700), Color(0xFFFF9800))
+                                            )
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "🎁",
+                                        fontSize = 30.sp
+                                    )
+                                }
+                            },
+                            title = {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = reward.title ?: "Welcome Reward! 🎉",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    if (reward.amountCoins != null && reward.amountCoins > 0) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Surface(
+                                            color = GoldAccent.copy(alpha = 0.2f),
+                                            shape = RoundedCornerShape(12.dp),
+                                            border = BorderStroke(
+                                                1.dp,
+                                                GoldAccent.copy(alpha = 0.4f)
+                                            )
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(
+                                                    horizontal = 12.dp,
+                                                    vertical = 6.dp
+                                                ),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.MonetizationOn,
+                                                    contentDescription = "Coins",
+                                                    tint = GoldAccent,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Text(
+                                                    text = "+${reward.amountCoins} Coins",
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = GoldAccent
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            text = {
+                                Text(
+                                    text = reward.message
+                                        ?: "Congratulations! Here is your welcome reward to kickstart your fitness journey on MusclePlay.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = { viewModel?.acknowledgeWelcomeReward() },
+                                    shape = RoundedCornerShape(18.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                ) {
+                                    Text(
+                                        text = reward.buttonText ?: "Claim Reward",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -278,7 +385,8 @@ private fun DashboardContent(
     val unreadNotifications = data.notifications?.unreadCount ?: 0L
     val balanceCoins = data.wallet?.balanceCoins ?: 0L
     val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val systemNavBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val systemNavBottomPadding =
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     LazyColumn(
         modifier = modifier,
@@ -365,16 +473,6 @@ private fun DashboardContent(
                 RecommendedWorkoutCard(
                     workout = recommendation,
                     onStartWorkout = onNavigateToWorkouts
-                )
-            }
-        }
-
-        // 9. Gamification Summary Card (Vertical)
-        data.gamification?.let { gamification ->
-            item {
-                GamificationSummaryCard(
-                    gamification = gamification,
-                    onGamesClick = onNavigateToGames
                 )
             }
         }
@@ -1276,122 +1374,6 @@ private fun RecommendedWorkoutCard(
                             )
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun GamificationSummaryCard(
-    gamification: DashboardResponseDto.GamificationSummary,
-    onGamesClick: () -> Unit,
-) {
-    Surface(
-        onClick = onGamesClick,
-        shape = RoundedCornerShape(22.dp),
-        color = CardBackground,
-        border = androidx.compose.foundation.BorderStroke(1.dp, CardBorderColor),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.EmojiEvents,
-                        contentDescription = "Gamification",
-                        tint = GoldAccent,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = "Level & Streak",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-
-                Surface(
-                    color = GoldAccent.copy(alpha = 0.2f), shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(
-                        text = "Level ${gamification.level}",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = GoldAccent,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    Text(
-                        text = "Total XP",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextMuted,
-                        fontSize = 10.sp
-                    )
-                    Text(
-                        text = "${gamification.totalXp} XP",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = "Current Streak",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextMuted,
-                        fontSize = 10.sp
-                    )
-                    Text(
-                        text = "🔥 ${gamification.currentStreak} Days",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = OrangePrimary
-                    )
-                }
-            }
-
-            if (gamification.xpToNextLevel > 0) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Next Level Progress",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextMuted,
-                            fontSize = 9.sp
-                        )
-                        Text(
-                            text = "${gamification.xpToNextLevel} XP remaining",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextMuted,
-                            fontSize = 9.sp
-                        )
-                    }
-                    LinearProgressIndicator(
-                        progress = { 0.65f },
-                        modifier = Modifier.fillMaxWidth().height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
-                        color = GoldAccent,
-                        trackColor = Color.White.copy(alpha = 0.1f)
-                    )
                 }
             }
         }

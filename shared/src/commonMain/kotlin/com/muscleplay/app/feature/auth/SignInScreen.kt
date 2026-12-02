@@ -512,12 +512,12 @@ fun SignInScreen(
                                             .fillMaxWidth(),
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text(
-                                            "Mail: $resetEmailText",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = OrangeSecondary,
-                                            fontWeight = FontWeight.Bold
-                                        )
+//                                        Text(
+//                                            "Mail: $resetEmailText",
+//                                            style = MaterialTheme.typography.labelSmall,
+//                                            color = OrangeSecondary,
+//                                            fontWeight = FontWeight.Bold
+//                                        )
                                         Text(
                                             "Change Email",
                                             style = MaterialTheme.typography.labelMedium,

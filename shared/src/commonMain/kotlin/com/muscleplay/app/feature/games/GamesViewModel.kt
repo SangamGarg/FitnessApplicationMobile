@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlin.random.Random
+import kotlin.uuid.Uuid
 
 sealed interface GamificationHomeUiState {
     data object Loading : GamificationHomeUiState
@@ -46,6 +47,7 @@ sealed interface RewardHistoryUiState {
         val hasMorePages: Boolean,
         val isLoadingMore: Boolean = false,
     ) : RewardHistoryUiState
+
     data class Error(val message: String) : RewardHistoryUiState
     data object Empty : RewardHistoryUiState
 }
@@ -59,6 +61,7 @@ sealed interface GameHistoryUiState {
         val hasMorePages: Boolean,
         val isLoadingMore: Boolean = false,
     ) : GameHistoryUiState
+
     data class Error(val message: String) : GameHistoryUiState
     data object Empty : GameHistoryUiState
 }
@@ -157,16 +160,31 @@ class GamesViewModel(
 
     fun startGameSession(gameType: String, onSessionStarted: (String) -> Unit = {}) {
         val repo = gamesRepository ?: run {
-            onSessionStarted("offline_${Random.nextInt(1000, 9999)}")
+            _uiState.value = _uiState.value.copy(
+                sessionState = GameSessionUiState.Error(
+                    "Game service is unavailable."
+                )
+            )
             return
         }
-
+        if (_uiState.value.sessionState is GameSessionUiState.Starting) {
+            return
+        }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(sessionState = GameSessionUiState.Starting)
-            val clientReqId = "req_${Random.nextInt(100000, 999999)}"
+            val clientReqId = Uuid.random().toString()
             when (val result = repo.startGameSession(GameStartRequestDto(gameType, clientReqId))) {
                 is NetworkResult.Success -> {
-                    val sId = result.data.sessionId.ifBlank { clientReqId }
+                    val sId = result.data.sessionId
+
+                    if (sId.isBlank()) {
+                        _uiState.value = _uiState.value.copy(
+                            sessionState = GameSessionUiState.Error(
+                                "Invalid game session received."
+                            )
+                        )
+                        return@launch
+                    }
                     _uiState.value = _uiState.value.copy(
                         sessionState = GameSessionUiState.InProgress(sId, gameType)
                     )
@@ -238,7 +256,8 @@ class GamesViewModel(
                     val hasMore = currentPage < totalPages - 1
 
                     if (items.isEmpty()) {
-                        _uiState.value = _uiState.value.copy(rewardHistoryState = RewardHistoryUiState.Empty)
+                        _uiState.value =
+                            _uiState.value.copy(rewardHistoryState = RewardHistoryUiState.Empty)
                     } else {
                         _uiState.value = _uiState.value.copy(
                             rewardHistoryState = RewardHistoryUiState.Success(
@@ -285,7 +304,8 @@ class GamesViewModel(
                     val hasMore = currentPage < totalPages - 1
 
                     if (items.isEmpty()) {
-                        _uiState.value = _uiState.value.copy(gameHistoryState = GameHistoryUiState.Empty)
+                        _uiState.value =
+                            _uiState.value.copy(gameHistoryState = GameHistoryUiState.Empty)
                     } else {
                         _uiState.value = _uiState.value.copy(
                             gameHistoryState = GameHistoryUiState.Success(

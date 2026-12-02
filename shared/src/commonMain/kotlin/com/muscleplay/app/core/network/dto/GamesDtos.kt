@@ -3,6 +3,13 @@ package com.muscleplay.app.core.network.dto
 import kotlinx.serialization.Serializable
 
 @Serializable
+enum class GameAccessType {
+    FREE,
+    COINS_ONLY,
+    COINS_OR_AD
+}
+
+@Serializable
 data class GamificationHomeSummaryResponseDto(
     val title: String? = null,
     val subTitle: String? = null,
@@ -35,7 +42,15 @@ data class GameCatalogueResponseDto(
     val rewardCoins: Long = 0L,
     val rewardXp: Long = 0L,
     val isNew: Boolean = false,
-)
+    val accessType: GameAccessType? = null,
+) {
+    val effectiveAccessType: GameAccessType
+        get() = accessType ?: if (paid) {
+            GameAccessType.COINS_ONLY
+        } else {
+            GameAccessType.FREE
+        }
+}
 
 @Serializable
 data class GameDetailResponseDto(

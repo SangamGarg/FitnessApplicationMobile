@@ -45,6 +45,10 @@ class TokenStorageManager(
     private val _onSessionExpired = MutableStateFlow(false)
     val onSessionExpired: StateFlow<Boolean> = _onSessionExpired.asStateFlow()
 
+    fun resetSessionExpired() {
+        _onSessionExpired.value = false
+    }
+
     fun saveTokens(
         accessToken: String?,
         refreshToken: String?,

@@ -541,7 +541,7 @@ fun ProfileScreen(
                             GlassProfileMenuItem(
                                 icon = Icons.Default.AccountBalanceWallet,
                                 title = "MP Coins",
-                                subtitle = "Buy, earn via invites, play games, cash out & view history",
+                                subtitle = "Buy, earn via invites, play games & view history",
                                 onClick = { onNavigateToCoinRedemption() })
                             GlassProfileMenuItem(
                                 icon = Icons.Default.Settings,

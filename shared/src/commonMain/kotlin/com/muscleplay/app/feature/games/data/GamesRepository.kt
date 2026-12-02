@@ -15,9 +15,21 @@ interface GamesRepository {
     suspend fun fetchGamificationHome(forceRefresh: Boolean = false): NetworkResult<GamificationHomeSummaryResponseDto>
     suspend fun fetchGameDetails(gameType: String): NetworkResult<GameDetailResponseDto>
     suspend fun startGameSession(request: GameStartRequestDto): NetworkResult<GameSessionResponseDto>
-    suspend fun completeGameSession(sessionId: String, request: GameCompleteRequestDto): NetworkResult<GameSessionResponseDto>
-    suspend fun fetchRewardHistory(page: Int = 0, size: Int = 20): NetworkResult<RewardHistoryPageResponse>
-    suspend fun fetchGameHistory(page: Int = 0, size: Int = 20): NetworkResult<GameHistoryPageResponse>
+    suspend fun completeGameSession(
+        sessionId: String,
+        request: GameCompleteRequestDto,
+    ): NetworkResult<GameSessionResponseDto>
+
+    suspend fun fetchRewardHistory(
+        page: Int = 0,
+        size: Int = 20,
+    ): NetworkResult<RewardHistoryPageResponse>
+
+    suspend fun fetchGameHistory(
+        page: Int = 0,
+        size: Int = 20,
+    ): NetworkResult<GameHistoryPageResponse>
+
     fun clearCache()
 }
 
@@ -48,9 +60,22 @@ class GamesRepositoryImpl(
         return apiClient.fetchGameDetails(accessToken, gameType)
     }
 
-    override suspend fun startGameSession(request: GameStartRequestDto): NetworkResult<GameSessionResponseDto> {
+    override suspend fun startGameSession(
+        request: GameStartRequestDto,
+    ): NetworkResult<GameSessionResponseDto> {
+
         val accessToken = tokenStorageManager.accessToken ?: ""
-        return apiClient.startGameSession(accessToken, request)
+
+        val result = apiClient.startGameSession(
+            accessToken,
+            request
+        )
+
+        if (result is NetworkResult.Success) {
+            cachedHomeSummary = null
+        }
+
+        return result
     }
 
     override suspend fun completeGameSession(
@@ -65,12 +90,18 @@ class GamesRepositoryImpl(
         return result
     }
 
-    override suspend fun fetchRewardHistory(page: Int, size: Int): NetworkResult<RewardHistoryPageResponse> {
+    override suspend fun fetchRewardHistory(
+        page: Int,
+        size: Int,
+    ): NetworkResult<RewardHistoryPageResponse> {
         val accessToken = tokenStorageManager.accessToken ?: ""
         return apiClient.fetchRewardHistory(accessToken, page, size)
     }
 
-    override suspend fun fetchGameHistory(page: Int, size: Int): NetworkResult<GameHistoryPageResponse> {
+    override suspend fun fetchGameHistory(
+        page: Int,
+        size: Int,
+    ): NetworkResult<GameHistoryPageResponse> {
         val accessToken = tokenStorageManager.accessToken ?: ""
         return apiClient.fetchGameHistory(accessToken, page, size)
     }

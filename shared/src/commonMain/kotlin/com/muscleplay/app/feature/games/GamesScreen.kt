@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -68,7 +67,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.muscleplay.app.core.network.dto.GameCatalogueResponseDto
-import com.muscleplay.app.core.network.dto.GameDetailResponseDto
 import com.muscleplay.app.core.network.dto.GamificationHomeSummaryResponseDto
 import com.muscleplay.app.feature.games.data.GamesRepository
 
@@ -86,7 +84,7 @@ private val supportedGameTypes = setOf("SQUAT_CHALLENGE", "PUSH_UP_CHALLENGE")
 @Composable
 fun GamesScreen(
     gamesRepository: GamesRepository? = null,
-    onPlayGame: (String) -> Unit,
+    onPlayGame: (String, String) -> Unit,
     onNavigateToRewardHistory: () -> Unit = {},
     onNavigateToGameHistory: () -> Unit = {},
 ) {
@@ -302,8 +300,11 @@ fun GamesScreen(
                         "PUSH_UP_CHALLENGE" -> "push_up_master"
                         else -> "rep_challenge"
                     }
-                    viewModel.selectGame(null)
-                    onPlayGame(routeKey)
+
+                    viewModel.startGameSession(gameType) { sessionId ->
+                        viewModel.selectGame(null)
+                        onPlayGame(routeKey, sessionId)
+                    }
                 },
                 onRetry = { viewModel.selectGame(uiState.selectedGameType) }
             )
